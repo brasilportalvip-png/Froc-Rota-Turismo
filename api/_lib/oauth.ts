@@ -260,6 +260,7 @@ export async function exchangeMercadoPagoSellerCode(params: {
       code: params.code,
       redirect_uri: `${getAppBaseUrl()}/api/oauth/mercadopago/callback`,
     }),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!tokenRes.ok) {

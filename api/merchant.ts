@@ -33,6 +33,7 @@ import {
   getMercadoPagoOAuthConfig,
   verifyOAuthState,
 } from './_lib/oauth.js';
+import { dataValida, hojeBrasil } from './_lib/reservas.js';
 import { ensureSeeded } from './_lib/seed.js';
 
 interface MerchantDoc {
@@ -352,10 +353,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
-      const [planSnap, listingsSnap, users] = await Promise.all([
+      const [planSnap, listingsSnap] = await Promise.all([
         adminDb.collection('merchant_plans').doc(String(merchant.planId)).get(),
         adminDb.collection('listings').where('merchantId', '==', merchant.id).get(),
-        getAllDocs<{ id: number; name: string; email: string }>('users'),
       ]);
 
       const plan = planSnap.exists ? planSnap.data() : null;
@@ -364,9 +364,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         .map((d) => d.data() as ListingDoc)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 
-      const listingIds = new Set(mListings.map((l) => l.id));
-      const listingMap = new Map(mListings.map((l) => [l.id, l.title]));
-      const userMap = new Map(users.map((u) => [u.id, u]));
+      // Inclui os arquivados: reservas e avaliações antigas deles continuam no histórico do parceiro.
+      const listingIds = new Set(listingsSnap.docs.map((d) => Number(d.data().id)));
+      const listingMap = new Map(listingsSnap.docs.map((d) => [Number(d.data().id), String(d.data().title ?? '')]));
+      const userMap = new Map<number, { id: number; name: string; email: string }>();
 
       let mBookings: Array<{
         booking: Record<string, unknown>;
@@ -381,10 +382,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }> = [];
 
       if (listingIds.size > 0) {
-        const [allBookings, allReviews] = await Promise.all([
-          getAllDocs<Record<string, unknown>>('bookings'),
-          getAllDocs<Record<string, unknown>>('reviews'),
-        ]);
+        // Consulta só o que é deste parceiro (lotes de 30 = limite do "in" do Firestore).
+        const ids = [...listingIds];
+        const porLotes = async (col: string) => {
+          const out: Record<string, unknown>[] = [];
+          for (let i = 0; i < ids.length; i += 30) {
+            const snap = await adminDb.collection(col).where('listingId', 'in', ids.slice(i, i + 30)).get();
+            for (const d of snap.docs) out.push(d.data() as Record<string, unknown>);
+          }
+          return out;
+        };
+        const [allBookings, allReviews] = await Promise.all([porLotes('bookings'), porLotes('reviews')]);
+        const userIds = [...new Set([...allBookings, ...allReviews].map((r) => Number(r.userId)).filter(Number.isFinite))];
+        for (let i = 0; i < userIds.length; i += 30) {
+          const snap = await adminDb.collection('users').where('id', 'in', userIds.slice(i, i + 30)).get();
+          for (const d of snap.docs) {
+            const u = d.data() as { id: number; name?: string; email?: string };
+            userMap.set(Number(u.id), { id: Number(u.id), name: String(u.name ?? ''), email: String(u.email ?? '') });
+          }
+        }
 
         mBookings = allBookings
           .filter((b) => listingIds.has(Number(b.listingId)))
@@ -634,6 +650,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
 
       const existing = snap.data() as ListingDoc;
+      if (existing.status === 'archived') {
+        sendJson(res, 409, { error: 'Este anúncio foi excluído e não pode mais ser editado.' });
+        return;
+      }
       const body = await parseJsonBody<Record<string, unknown>>(req);
       const {
         title,
@@ -666,6 +686,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             .slice(0, 6)
         : existing.videosJson ?? [];
 
+      // Mesmo piso de preço da criação (R$ 10) e promoção sempre menor que o preço normal.
+      const novoPreco =
+        priceBrl !== undefined && Number(priceBrl) >= 10 ? Math.round(Number(priceBrl) * 100) : existing.priceCents;
+      const promoPedida =
+        promoPriceBrl === null || promoPriceBrl === ''
+          ? null
+          : promoPriceBrl !== undefined && Number(promoPriceBrl) > 0
+          ? Math.round(Number(promoPriceBrl) * 100)
+          : existing.promoPriceCents ?? null;
+      if (promoPedida !== null && promoPedida >= novoPreco) {
+        sendJson(res, 400, { error: 'O preço promocional precisa ser menor que o preço normal.' });
+        return;
+      }
+      const capNum = Number(capacity);
       const updates = {
         title: typeof title === 'string' && title.trim() ? title.trim().slice(0, 140) : existing.title,
         summary:
@@ -674,22 +708,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           typeof description === 'string' && description.trim()
             ? description.trim().slice(0, 2000)
             : existing.description,
-        priceCents:
-          priceBrl !== undefined && Number(priceBrl) > 0
-            ? Math.round(Number(priceBrl) * 100)
-            : existing.priceCents,
-        promoPriceCents:
-          promoPriceBrl === null || promoPriceBrl === ''
-            ? null
-            : promoPriceBrl !== undefined && Number(promoPriceBrl) > 0
-            ? Math.round(Number(promoPriceBrl) * 100)
-            : existing.promoPriceCents ?? null,
+        priceCents: novoPreco,
+        promoPriceCents: promoPedida,
         promoLabel:
           typeof promoLabel === 'string'
             ? promoLabel.trim().slice(0, 60) || null
             : existing.promoLabel ?? null,
         capacity:
-          capacity !== undefined ? Math.max(1, Math.min(200, Number(capacity))) : existing.capacity,
+          capacity !== undefined && Number.isFinite(capNum) && capNum >= 1
+            ? Math.min(200, Math.floor(capNum))
+            : existing.capacity,
         durationOrCheckin:
           typeof durationOrCheckin === 'string' && durationOrCheckin.trim()
             ? durationOrCheckin.trim().slice(0, 60)
@@ -747,7 +775,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
       const existing = snap.data() as ListingDoc;
+      if (existing.status === 'archived') {
+        sendJson(res, 409, { error: 'Este anúncio foi excluído. Crie um novo anúncio.' });
+        return;
+      }
       const body = await parseJsonBody<{ status?: string; renewDays?: number }>(req);
+      const renewDays = Math.min(365, Math.floor(Number(body.renewDays) || 0));
 
       const nextStatus =
         body.status === 'paused'
@@ -759,8 +792,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             : 'pending'
           : existing.status;
       const nextExpires =
-        body.renewDays && Number(body.renewDays) > 0
-          ? new Date(Date.now() + Number(body.renewDays) * 86400000).toISOString()
+        renewDays > 0
+          ? new Date(Date.now() + renewDays * 86400000).toISOString()
           : existing.expiresAt ?? null;
 
       if (nextStatus === 'active' && existing.status !== 'active') {
@@ -854,14 +887,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Data e horário são obrigatórios.' });
         return;
       }
+      const dataSlot = String(body.date).slice(0, 10);
+      if (!dataValida(dataSlot) || dataSlot < hojeBrasil()) {
+        sendJson(res, 400, { error: 'Escolha uma data válida, de hoje em diante.' });
+        return;
+      }
+      if (owned.status === 'archived') {
+        sendJson(res, 409, { error: 'Este anúncio foi excluído. Crie um novo anúncio.' });
+        return;
+      }
 
       const spots = Math.max(1, Math.min(300, Number(body.totalSpots) || owned.capacity));
       const id = await nextSeqId('availability_slots');
       const slot = {
         id,
         listingId,
-        date: String(body.date).slice(0, 10),
-        timeSlot: String(body.timeSlot).slice(0, 30),
+        date: dataSlot,
+        timeSlot: String(body.timeSlot).trim().slice(0, 30),
         totalSpots: spots,
         availableSpots: spots,
         priceOverrideCents: null,

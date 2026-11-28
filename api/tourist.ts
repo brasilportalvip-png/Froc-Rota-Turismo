@@ -226,7 +226,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const bookingsSnap = await adminDb.collection('bookings').where('userId', '==', user.id).get();
       const futura = bookingsSnap.docs
         .map((d) => d.data() as { status?: string; checkInDate?: string; bookingCode?: string })
-        .find((b) => ['confirmed', 'pending', 'refund_requested'].includes(String(b.status)) && String(b.checkInDate || '') >= hoje);
+        .find(
+          (b) =>
+            // Pagamento em análise, contestado ou reembolso aberto bloqueiam em qualquer data; os demais, só se a viagem não passou.
+            ['pending_payment', 'disputed', 'refund_requested'].includes(String(b.status)) ||
+            (['confirmed', 'pending'].includes(String(b.status)) && String(b.checkInDate || '') >= hoje)
+        );
       if (futura) {
         sendJson(res, 409, {
           error: `Você tem a reserva ${futura.bookingCode || ''} em andamento. Cancele-a ou aguarde a data da viagem antes de excluir a conta.`.replace('  ', ' '),

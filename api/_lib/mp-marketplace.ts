@@ -8,6 +8,8 @@ import { adminDb } from './firebase-admin.js';
 
 const MP_API = 'https://api.mercadopago.com';
 const REFRESH_MARGIN_MS = 7 * 86400000; // renova o token do parceiro quando faltar 7 dias
+/** Nenhuma chamada ao Mercado Pago pode prender a função (limite de 60 s na Vercel). */
+export const MP_TIMEOUT_MS = 15000;
 
 export interface SellerConnection {
   docId: string;
@@ -67,6 +69,7 @@ export async function getSellerAccessToken(merchantId: number): Promise<string |
         grant_type: 'refresh_token',
         refresh_token: conn.refreshToken,
       }),
+      signal: AbortSignal.timeout(MP_TIMEOUT_MS),
     });
     if (!r.ok) throw new Error(`refresh ${r.status}`);
     const data = (await r.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
@@ -100,9 +103,17 @@ export async function findMerchantIdByCollector(collectorId: string): Promise<nu
 }
 
 export async function mpGet<T>(path: string, token: string): Promise<T | null> {
-  const r = await fetch(`${MP_API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) return null;
-  return (await r.json()) as T;
+  try {
+    const r = await fetch(`${MP_API}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(MP_TIMEOUT_MS),
+    });
+    if (!r.ok) return null;
+    return (await r.json()) as T;
+  } catch (err) {
+    console.error('Mercado Pago GET falhou:', path, err);
+    return null;
+  }
 }
 
 /** Assinatura mensal com cobrança automática no cartão (o cliente cadastra o cartão no Mercado Pago). */
@@ -131,6 +142,7 @@ export async function createCardSubscription(params: {
       back_url: `${params.appUrl}/?painel=anunciante&assinatura=SUB-${params.subscriptionId}`,
       status: 'pending',
     }),
+    signal: AbortSignal.timeout(MP_TIMEOUT_MS),
   });
   if (!r.ok) {
     throw new Error(`Mercado Pago preapproval error: ${r.status} ${await r.text()}`);
@@ -143,12 +155,18 @@ export async function createCardSubscription(params: {
 export async function cancelCardSubscription(preapprovalId: string): Promise<boolean> {
   const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
   if (!token || !preapprovalId) return false;
-  const r = await fetch(`${MP_API}/preapproval/${encodeURIComponent(preapprovalId)}`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'cancelled' }),
-  });
-  return r.ok;
+  try {
+    const r = await fetch(`${MP_API}/preapproval/${encodeURIComponent(preapprovalId)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'cancelled' }),
+      signal: AbortSignal.timeout(MP_TIMEOUT_MS),
+    });
+    return r.ok;
+  } catch (err) {
+    console.error('cancelar assinatura no Mercado Pago falhou:', err);
+    return false;
+  }
 }
 
 /** Nova validade do plano após uma cobrança aprovada: soma 30 dias a partir do que for maior (hoje ou validade atual). */

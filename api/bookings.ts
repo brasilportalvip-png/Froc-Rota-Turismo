@@ -70,6 +70,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Esta reserva já foi cancelada.' });
         return;
       }
+      // Pagamento em contestação (chargeback/mediação): só a equipe financeira resolve.
+      if (booking.status === 'disputed' && !isAdmin) {
+        sendJson(res, 409, {
+          error: 'Este pagamento está em análise no Mercado Pago. Fale com o atendimento pelo chat.',
+          code: 'PAYMENT_DISPUTED',
+        });
+        return;
+      }
 
       // Regras do cliente (a equipe financeira pode cancelar sempre):
       // - serviço já começou: não cancela pelo site, fala com o atendimento;
@@ -100,8 +108,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         newStatus = devolvido ? 'refunded' : 'refund_requested';
       }
       const nowIso = new Date().toISOString();
-      await adminDb.runTransaction(async (tx) => {
+      const aplicado = await adminDb.runTransaction(async (tx) => {
         // Firestore: todas as leituras antes das escritas.
+        const fresh = await tx.get(bookingRef);
+        // Outra ação mudou a reserva no meio (pagamento aprovado agora, cancelamento em dobro, vencimento):
+        // não grava nada, para não devolver vagas duas vezes nem cancelar uma reserva que acabou de ser paga.
+        if (!fresh.exists || String(fresh.data()?.status) !== booking.status) return false;
         const vaga = await lerVaga(tx, booking.slotId);
         tx.update(bookingRef, { status: newStatus, updatedAt: nowIso, cancelledByUid: auth.dbUser.uid });
         tx.set(
@@ -110,7 +122,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           { merge: true }
         );
         if (vaga) tx.update(vaga.ref, { availableSpots: vaga.disponiveis + Number(booking.guestsCount || 0) });
+        return true;
       });
+      if (!aplicado) {
+        sendJson(res, 409, {
+          error: 'A situação desta reserva acabou de mudar. Atualize a página e confira em Minha conta.',
+          code: 'BOOKING_CHANGED',
+        });
+        return;
+      }
       if (newStatus === 'refunded') {
         await recordImmutableLedgerEntry({
           operationType: 'refund',
@@ -244,7 +264,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       // Reservas não pagas no prazo desta oferta devolvem as vagas antes de conferir disponibilidade.
       await liberarReservasVencidas({ listingId: Number(listingId) }).catch(() => 0);
-      const temHorarios = !(await adminDb.collection('availability_slots').where('listingId', '==', Number(listingId)).limit(1).get()).empty;
+      // Só contam horários futuros com vaga (os mesmos que o cliente vê). Se o parceiro não tem mais
+      // horários abertos, a oferta continua reservável por data, limitada à capacidade do anúncio.
+      const hojeBr = hojeBrasil();
+      const temHorarios = (await adminDb.collection('availability_slots').where('listingId', '==', Number(listingId)).get()).docs.some(
+        (d) => String(d.data().date ?? '') >= hojeBr && Number(d.data().availableSpots ?? 0) > 0
+      );
       if (temHorarios && !slotId) {
         sendJson(res, 400, { error: 'Escolha um horário/data disponível para esta oferta.' });
         return;

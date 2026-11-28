@@ -146,8 +146,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers.set('Authorization', `Bearer ${idToken}`);
       }
 
-      const res = await fetch(url, { ...options, headers });
-      const data = await res.json().catch(() => ({}));
+      let res = await fetch(url, { ...options, headers });
+      let data = await res.json().catch(() => ({}));
+      // Confirmou o e-mail agora? O token antigo ainda diz "não confirmado" por até 1 hora:
+      // renova o token uma vez e repete a mesma ação, sem a pessoa precisar sair e entrar.
+      if (res.status === 403 && (data as { code?: string }).code === 'EMAIL_NOT_VERIFIED' && firebaseUser) {
+        await firebaseUser.reload().catch(() => undefined);
+        if ((auth.currentUser ?? firebaseUser).emailVerified) {
+          const renewed = await (auth.currentUser ?? firebaseUser).getIdToken(true);
+          setIdToken(renewed);
+          setEmailVerified(true);
+          headers.set('Authorization', `Bearer ${renewed}`);
+          res = await fetch(url, { ...options, headers });
+          data = await res.json().catch(() => ({}));
+        }
+      }
       if (!res.ok) {
         const d = data as { error?: string; code?: string };
         throw new ApiError(d.error || `Erro HTTP ${res.status}`, res.status, d.code);
