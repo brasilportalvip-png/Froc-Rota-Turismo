@@ -46,12 +46,18 @@ interface ListingRow {
   description: string;
   moduleType: string;
   priceCents: number;
+  promoPriceCents?: number | null;
   status: string;
   destinationId: number;
   address: string;
   cancellationPolicy?: string;
   createdAt?: string;
 }
+/** Preço que o cliente realmente paga (promoção vale sobre o preço normal), igual ao do checkout. */
+function precoAtual(l: Pick<ListingRow, 'priceCents' | 'promoPriceCents'>): number {
+  return l.promoPriceCents && l.promoPriceCents > 0 ? l.promoPriceCents : l.priceCents;
+}
+
 interface DestinationRow {
   id: number;
   slug: string;
@@ -143,7 +149,7 @@ function listingCards(listings: ListingRow[]) {
   return `<div class="grid">${listings
     .map(
       (l) =>
-        `<a class="card" href="/ofertas/${escapeHtml(l.slug)}"><span class="k">${escapeHtml(MODULE_LABEL[l.moduleType] || l.moduleType)}</span><h3>${escapeHtml(l.title)}</h3><p>${escapeHtml(clip(l.summary, 120))}</p><strong>${brl(l.priceCents)}</strong></a>`
+        `<a class="card" href="/ofertas/${escapeHtml(l.slug)}"><span class="k">${escapeHtml(MODULE_LABEL[l.moduleType] || l.moduleType)}</span><h3>${escapeHtml(l.title)}</h3><p>${escapeHtml(clip(l.summary, 120))}</p><strong>${brl(precoAtual(l))}</strong></a>`
     )
     .join('')}</div>`;
 }
@@ -451,7 +457,7 @@ ${more.length ? `<h2>Mais do blog</h2>${postCards(more)}` : ''}`,
         url: `${base}/ofertas/${l.slug}`,
         offers: {
           '@type': 'Offer',
-          price: (l.priceCents / 100).toFixed(2),
+          price: (precoAtual(l) / 100).toFixed(2),
           priceCurrency: 'BRL',
           availability: 'https://schema.org/InStock',
           url: `${base}/ofertas/${l.slug}`,
@@ -468,7 +474,7 @@ ${more.length ? `<h2>Mais do blog</h2>${postCards(more)}` : ''}`,
         renderPage({
           path: `/ofertas/${l.slug}`,
           title: seoTitle(l.title),
-          description: metaDescription(`${l.summary}${dest ? ` Em ${dest.name}.` : ''} A partir de ${brl(l.priceCents)}.`),
+          description: metaDescription(`${l.summary}${dest ? ` Em ${dest.name}.` : ''} A partir de ${brl(precoAtual(l))}.`),
           h1: l.title,
           breadcrumbs: [
             { name: 'Início', path: '/' },
@@ -479,7 +485,7 @@ ${more.length ? `<h2>Mais do blog</h2>${postCards(more)}` : ''}`,
             dest ? `<span class="chip">${escapeHtml(dest.name)}</span>` : ''
           }${visible.length ? `<span class="chip">${avg.toFixed(1)}★ (${visible.length} avaliação${visible.length > 1 ? 'ões' : ''})</span>` : ''}</p>
 <p class="lead">${escapeHtml(l.summary)}</p>
-<div class="box"><strong style="font-size:24px">${brl(l.priceCents)}</strong><div class="btns"><a class="btn p" href="/?oferta=${encodeURIComponent(
+<div class="box"><strong style="font-size:24px">${brl(precoAtual(l))}</strong><div class="btns"><a class="btn p" href="/?oferta=${encodeURIComponent(
             l.slug
           )}">Ver datas e reservar</a></div><p>Pagamento seguro pelo Mercado Pago, com parceiro de identidade verificada.</p></div>
 ${textToHtml(l.description).html}

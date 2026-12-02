@@ -105,3 +105,45 @@ test('Login: e-mail recém-confirmado renova o token e repete a ação sozinho',
   assert.match(ctx, /code === 'EMAIL_NOT_VERIFIED'/);
   assert.match(ctx, /getIdToken\(true\)/);
 });
+
+test('Avaliações: nota real recalculada, uma por pessoa e nota inicial "Novo"', () => {
+  const t = read('api/tourist.ts');
+  assert.match(t, /ALREADY_REVIEWED/);
+  assert.match(t, /recalcularNotas\(\{ listingId: created\.listingId, destinationId: created\.destinationId \}\)/);
+  assert.match(read('api/admin.ts'), /recalcularNotas\(\{ listingId: rev\.listingId, destinationId: rev\.destinationId \}\)/);
+  assert.match(read('api/merchant.ts'), /ratingAvg: 0,/);
+});
+
+test('Plano suspenso/cancelado pelo admin desliga a cobrança no cartão e cobrança atrasada é devolvida', () => {
+  const a = read('api/admin.ts');
+  assert.match(a, /cancelCardSubscription\(existing\.mpPreapprovalId\)/);
+  const w = read('api/webhooks/mercadopago.ts');
+  assert.match(w, /\['suspended', 'cancelled', 'replaced'\]\.includes\(String\(sub\.status\)\)/);
+  assert.match(w, /BLOCKED_SUBSCRIPTION_CHARGE_REFUNDED/);
+});
+
+test('Identidade: admin não aprova sem nome e CPF; CPF reservado em transação', () => {
+  const a = read('api/admin.ts');
+  assert.match(a, /ainda não enviou nome e CPF/);
+  assert.match(a, /const dono = await adminDb\.runTransaction/);
+});
+
+test('Limites anti-abuso no chat, concierge, denúncias, avaliações e alertas', () => {
+  const t = read('api/tourist.ts');
+  for (const scope of ['chat:new', 'chat:message', 'tourist:concierge', 'tourist:reports', 'tourist:reviews', 'tourist:alerts', 'tourist:documents']) {
+    assert.match(t, new RegExp(`checkRateLimit\\(req, res, '${scope}'`), scope);
+  }
+  assert.match(t, /Use o código de 3 letras do aeroporto/);
+  assert.match(t, /a ida precisa ser de hoje em diante/);
+});
+
+test('Rotina diária libera reservas vencidas de todas as ofertas', () => {
+  assert.match(read('api/_lib/agent-jobs.ts'), /await liberarReservasVencidas\(\)/);
+});
+
+test('Página de oferta (Google) mostra o mesmo preço do checkout, com promoção', () => {
+  const s = read('api/seo.ts');
+  assert.match(s, /function precoAtual/);
+  assert.doesNotMatch(s, /brl\(l\.priceCents\)/);
+  assert.match(s, /price: \(precoAtual\(l\) \/ 100\)\.toFixed\(2\)/);
+});

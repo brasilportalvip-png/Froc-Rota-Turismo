@@ -585,7 +585,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             ? null
             : `Falta: ${merchantBlockers(merchant as MerchantLike).join(', ')}`,
         expiresAt: merchant.planExpiresAt ?? new Date(Date.now() + 30 * 86400000).toISOString(),
-        ratingAvg: 5,
+        // Nota nasce vazia ("Novo") e só sobe com avaliações reais de quem comprou.
+        ratingAvg: 0,
         reviewCount: 0,
         createdAt: nowIso,
       };

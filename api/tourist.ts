@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { hojeBrasil, liberarReservasVencidas } from './_lib/reservas.js';
+import { dataValida, hojeBrasil, liberarReservasVencidas } from './_lib/reservas.js';
 import { assetParaFotoReal } from './_lib/fotos.js';
 import { adminAuth, adminDb } from './_lib/firebase-admin.js';
 import { agentModerateReview } from './_lib/agent-jobs.js';
@@ -37,6 +37,7 @@ import {
   recordImmutableLedgerEntry,
   resolvePricingRule,
 } from './_lib/pricing.js';
+import { recalcularNotas } from './_lib/notas.js';
 import { ensureSeeded } from './_lib/seed.js';
 
 async function verifyAuthoritativeFlightFareCents(params: {
@@ -630,6 +631,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // POST /api/tourist/documents
   if (req.method === 'POST' && route === '/tourist/documents') {
+    if (!checkRateLimit(req, res, 'tourist:documents', 30, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         docType?: string;
@@ -686,6 +688,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // POST /api/tourist/flight-alerts
   if (req.method === 'POST' && route === '/tourist/flight-alerts') {
+    if (!checkRateLimit(req, res, 'tourist:alerts', 20, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         originIata?: string;
@@ -695,6 +698,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }>(req);
       if (!body.originIata || !body.destinationIata || !body.targetPriceBrl) {
         sendJson(res, 400, { error: 'Origem, destino IATA e preço alvo são obrigatórios.' });
+        return;
+      }
+      const iata = /^[A-Za-z]{3}$/;
+      if (!iata.test(String(body.originIata)) || !iata.test(String(body.destinationIata)) || !(Number(body.targetPriceBrl) > 0)) {
+        sendJson(res, 400, { error: 'Use o código de 3 letras do aeroporto (ex.: GRU) e um preço válido.' });
         return;
       }
 
@@ -799,6 +807,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // POST /api/reviews
   if (req.method === 'POST' && route === '/reviews') {
+    if (!checkRateLimit(req, res, 'tourist:reviews', 10, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         destinationId?: number;
@@ -812,13 +821,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Escreva um comentário para publicar a avaliação.' });
         return;
       }
+      if (!body.listingId && !body.destinationId) {
+        sendJson(res, 400, { error: 'Informe o que está sendo avaliado.' });
+        return;
+      }
       // Avaliação de oferta só de quem comprou (reserva paga), para a nota ser verdadeira.
       if (body.listingId) {
         const compras = await adminDb.collection('bookings').where('userId', '==', user.id).where('listingId', '==', Number(body.listingId)).get();
-        if (!compras.docs.some((d) => d.data().status === 'confirmed')) {
+        if (!compras.docs.some((d) => ['confirmed', 'completed'].includes(String(d.data().status)))) {
           sendJson(res, 403, { error: 'Só quem reservou e pagou esta oferta pode avaliá-la.' });
           return;
         }
+      }
+      // Uma avaliação por pessoa para cada oferta/destino (evita inflar ou derrubar a nota).
+      const jaAvaliou = await adminDb
+        .collection('reviews')
+        .where('userId', '==', user.id)
+        .where(body.listingId ? 'listingId' : 'destinationId', '==', Number(body.listingId || body.destinationId))
+        .limit(1)
+        .get();
+      if (!jaAvaliou.empty) {
+        sendJson(res, 409, { error: 'Você já avaliou este item. Obrigado pela opinião!', code: 'ALREADY_REVIEWED' });
+        return;
       }
       const id = await nextSeqId('reviews');
       const created = {
@@ -840,6 +864,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       const after = await adminDb.collection('reviews').doc(String(id)).get();
       const hidden = after.data()?.hidden === true;
+      // Nota real da oferta/destino (antes a nota nunca mudava com as avaliações).
+      await recalcularNotas({ listingId: created.listingId, destinationId: created.destinationId }).catch((e) =>
+        console.error('recalcular notas falhou:', e)
+      );
       sendJson(res, 201, {
         review: { ...created, hidden },
         message: hidden ? 'Sua avaliação ficou em análise por não seguir as regras da comunidade.' : undefined,
@@ -853,6 +881,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // POST /api/concierge
   if (req.method === 'POST' && route === '/concierge') {
+    if (!checkRateLimit(req, res, 'tourist:concierge', 8, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         originCity?: string;
@@ -878,6 +907,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       if (!originCity || !destinationPref || !startDate || !endDate || !budgetBrl) {
         sendJson(res, 400, { error: 'Preencha origem, destino, datas e orçamento.' });
+        return;
+      }
+      if (!dataValida(startDate) || !dataValida(endDate) || startDate < hojeBrasil() || endDate < startDate) {
+        sendJson(res, 400, { error: 'Confira as datas: a ida precisa ser de hoje em diante e a volta depois da ida.' });
         return;
       }
 
@@ -921,6 +954,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   // POST /api/reports
   if (req.method === 'POST' && route === '/reports') {
+    if (!checkRateLimit(req, res, 'tourist:reports', 10, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         targetType?: string;
@@ -936,7 +970,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         id,
         userId: user.id,
         userUid: user.uid,
-        targetType: String(body.targetType),
+        targetType: ['listing', 'review', 'merchant', 'message', 'user', 'post'].includes(String(body.targetType))
+          ? String(body.targetType)
+          : 'other',
         targetId: Number(body.targetId),
         reason: String(body.reason).slice(0, 500),
         status: 'open',
@@ -1154,6 +1190,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   if (req.method === 'POST' && route === '/chat/conversations') {
+    if (!checkRateLimit(req, res, 'chat:new', 20, 3600000)) return;
     try {
       const body = await parseJsonBody<{
         subject?: string;
@@ -1262,6 +1299,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   if (req.method === 'POST' && getMsgsMatch) {
+    // Cada mensagem pode acionar a IA (custo por chamada): limite generoso para conversa normal.
+    if (!checkRateLimit(req, res, 'chat:message', 30, 60000)) return;
     try {
       const convRef = adminDb.collection('conversations').doc(getMsgsMatch[1]);
       const convSnap = await convRef.get();

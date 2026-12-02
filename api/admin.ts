@@ -30,6 +30,8 @@ import { getGoogleBusinessOAuthConfig, getMercadoPagoOAuthConfig } from './_lib/
 import { getPaymentGatewayStatus } from './_lib/payment.js';
 import { SELECTABLE_POPUP_CATEGORIES } from './_lib/popups.js';
 import { getSecurityPostureSnapshot } from './_lib/security.js';
+import { cancelCardSubscription } from './_lib/mp-marketplace.js';
+import { recalcularNotas } from './_lib/notas.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus } from './_lib/travel.js';
 
@@ -333,15 +335,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
         await ref.set({ status: 'rejected', reason: 'CPF liberado pela equipe.', decidedAt: nowIso, reviewedByEmail: ctx.dbUser.email }, { merge: true });
       } else {
+        if (decision === 'approved' && (!check.cpfHash || !check.fullName)) {
+          // Regra do dono: identidade só vale com CPF e nome informados (a pessoa só mandou fotos).
+          sendJson(res, 409, { error: 'Esta pessoa ainda não enviou nome e CPF. Aprove depois que ela concluir a verificação.' });
+          return;
+        }
         if (decision === 'approved' && check.cpfHash) {
-          // Garante que o CPF não esteja em outra conta antes de aprovar.
+          // Garante que o CPF não esteja em outra conta antes de aprovar (transação: duas aprovações ao mesmo tempo não dividem o CPF).
           const idxRef = adminDb.collection('cpf_index').doc(check.cpfHash);
-          const idx = await idxRef.get();
-          if (idx.exists && idx.data()?.uid !== uid) {
+          const dono = await adminDb.runTransaction(async (tx) => {
+            const idx = await tx.get(idxRef);
+            if (idx.exists && idx.data()?.uid !== uid) return String(idx.data()?.uid);
+            if (!idx.exists) tx.set(idxRef, { uid, createdAt: nowIso });
+            return uid;
+          });
+          if (dono !== uid) {
             sendJson(res, 409, { error: 'Este CPF já pertence a outra conta.' });
             return;
           }
-          if (!idx.exists) await idxRef.set({ uid, createdAt: nowIso });
         }
         if (decision === 'rejected' && check.cpfHash) {
           const idx = await adminDb.collection('cpf_index').doc(check.cpfHash).get();
@@ -423,11 +434,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     try {
       const body = await parseJsonBody<{ hidden?: boolean }>(req);
       const ref = adminDb.collection('reviews').doc(reviewVisMatch[1]);
-      if (!(await ref.get()).exists) {
+      const revSnap = await ref.get();
+      if (!revSnap.exists) {
         sendJson(res, 404, { error: 'Avaliação não encontrada.' });
         return;
       }
       await ref.set({ hidden: body.hidden === true, hiddenBy: body.hidden === true ? ctx.dbUser.email : null }, { merge: true });
+      const rev = revSnap.data() as { listingId?: number | null; destinationId?: number | null };
+      await recalcularNotas({ listingId: rev.listingId, destinationId: rev.destinationId }).catch((e) =>
+        console.error('recalcular notas falhou:', e)
+      );
       await recordAuditLog({
         actorUserId: ctx.dbUser.id,
         actorEmail: ctx.dbUser.email,
@@ -1271,7 +1287,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 404, { error: 'Assinatura não encontrada.' });
         return;
       }
-      const existing = snap.data() as { merchantId: number; planId: number };
+      const existing = snap.data() as { merchantId: number; planId: number; mpPreapprovalId?: string | null };
       const body = await parseJsonBody<{ status?: string }>(req);
       const status = String(body.status || '');
       // Regra do dono: não existe plano gratuito/cortesia. O admin só suspende ou cancela.
@@ -1280,7 +1296,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
-      const updates = { status, autoRenew: false, updatedAt: new Date().toISOString(), changedByEmail: ctx.dbUser.email };
+      // Desliga também a cobrança no cartão: sem isso o Mercado Pago seguia cobrando o parceiro todo mês.
+      const cobrancaDesligada = existing.mpPreapprovalId ? await cancelCardSubscription(existing.mpPreapprovalId) : true;
+      const updates = {
+        status,
+        autoRenew: false,
+        mpCancelPending: !cobrancaDesligada,
+        updatedAt: new Date().toISOString(),
+        changedByEmail: ctx.dbUser.email,
+      };
       await ref.update(updates);
       // Suspender/cancelar vale na hora para o parceiro: tira os anúncios do ar.
       await adminDb
@@ -1295,10 +1319,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         action: 'ADMIN_SUBSCRIPTION_STATUS_CHANGED',
         entityType: 'merchant_subscription',
         entityId: subStatusMatch[1],
-        details: { status },
+        details: { status, cobrancaDesligada },
       });
 
-      sendJson(res, 200, { subscription: { ...existing, ...updates } });
+      sendJson(res, 200, {
+        subscription: { ...existing, ...updates },
+        warning: cobrancaDesligada
+          ? undefined
+          : 'O Mercado Pago não confirmou o cancelamento da cobrança no cartão. Cancele a assinatura também no painel do Mercado Pago.',
+      });
     } catch {
       sendJson(res, 500, { error: 'Erro ao atualizar assinatura.' });
     }

@@ -267,7 +267,13 @@ export async function creditSubscriptionCharge(params: {
       amountCents: number;
       expiresAt?: string | null;
       durationDays?: number;
+      status?: string;
     };
+    // Assinatura suspensa/cancelada pela equipe ou trocada por outro plano: a cobrança não reativa nada.
+    if (['suspended', 'cancelled', 'replaced'].includes(String(sub.status))) {
+      tx.set(eventRef, { provider: 'mercadopago', kind: 'subscription_charge_blocked', subscriptionId: sub.id, amountCents: paidCents, createdAt: new Date().toISOString() });
+      return { ok: false as const, reason: `subscription_${sub.status}` };
+    }
     if (!Number.isFinite(paidCents) || paidCents <= 0 || paidCents !== sub.amountCents) {
       return { ok: false as const, reason: 'amount_mismatch' };
     }
@@ -304,6 +310,17 @@ export async function creditSubscriptionCharge(params: {
   });
 
   if (!result.ok) {
+    if (result.reason.startsWith('subscription_') && result.reason !== 'subscription_not_found') {
+      // Dinheiro de plano que não vale mais: devolve ao parceiro.
+      const token = process.env.MERCADOPAGO_ACCESS_TOKEN;
+      const devolvido = token ? await refundMercadoPagoPayment(String(params.mpPaymentId), token) : false;
+      await recordAuditLog({
+        action: devolvido ? 'BLOCKED_SUBSCRIPTION_CHARGE_REFUNDED' : 'BLOCKED_SUBSCRIPTION_CHARGE_NEEDS_REFUND',
+        entityType: 'merchant_subscription',
+        entityId: `SUB-${params.subscriptionId}`,
+        details: { paymentId: params.mpPaymentId, reason: result.reason },
+      });
+    }
     return { confirmed: false, entityType: 'merchant_subscription', reason: result.reason };
   }
 
