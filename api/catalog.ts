@@ -21,6 +21,7 @@ import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus, precosDosDiasVizinhos, publicFlightResult, searchLiveFlightsIfConfigured } from './_lib/travel.js';
 import { semaforoPrecos } from './_lib/aeroportos.js';
 import { lanceComissaoBps, ordemDoLeilao } from './_lib/leilao.js';
+import { linksBookingDoDestino, bookingCjConfigurado } from './_lib/booking-cj.js';
 import { passeiosViator, viatorConfigurada } from './_lib/viator.js';
 
 interface DestDoc extends Record<string, unknown> {
@@ -469,6 +470,42 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     } catch (error) {
       console.error('GET /api/passeios error:', error instanceof Error ? error.message : error);
       sendJson(res, 200, { viator: [], viatorAtiva: true, indisponivel: true });
+    }
+    return;
+  }
+
+  // GET /api/hospedagens?d=slug&checkin=&checkout=&adultos= — links do Booking.com (afiliado CJ). Não indexável.
+  if (req.method === 'GET' && route === '/hospedagens') {
+    if (!checkRateLimit(req, res, 'catalog:hospedagens', 60, 60000)) return;
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const pedido = String(query.d || '').toLowerCase();
+    const slug = /^[a-z0-9-]{2,80}$/.test(pedido) ? pedido : '';
+    if (!slug) {
+      sendJson(res, 400, { error: 'Destino inválido.' });
+      return;
+    }
+    if (!bookingCjConfigurado()) {
+      sendJson(res, 200, { ativo: false, links: {} });
+      return;
+    }
+    try {
+      const snap = await adminDb.collection('destinations').where('slug', '==', slug).limit(1).get();
+      if (snap.empty) {
+        sendJson(res, 404, { error: 'Destino não encontrado.' });
+        return;
+      }
+      const d = snap.docs[0].data() as DestDoc;
+      const links = linksBookingDoDestino({
+        slug,
+        cidade: String(d.name),
+        checkin: typeof query.checkin === 'string' ? query.checkin : undefined,
+        checkout: typeof query.checkout === 'string' ? query.checkout : undefined,
+        adultos: Number(query.adultos) || undefined,
+      });
+      sendJson(res, 200, { ativo: true, links });
+    } catch (error) {
+      console.error('GET /api/hospedagens error:', error instanceof Error ? error.message : error);
+      sendJson(res, 200, { ativo: false, links: {} });
     }
     return;
   }

@@ -7,6 +7,7 @@ import { ResilientImage } from './ResilientImage.tsx';
 import { FotoCredito } from './FotoCredito.tsx';
 import { FuturisticModalHeader } from './DesignSystem.tsx';
 import { PasseiosParceiros } from './PasseiosParceiros.tsx';
+import { ParceirosViagem } from './ParceirosViagem.tsx';
 import { BotaoFrocX } from './BotaoFrocX.tsx';
 
 interface DestinationDetailModalProps {
@@ -274,6 +275,8 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
           </div>
 
           <PasseiosParceiros slug={destination.slug} cidade={destination.name} />
+
+          <ParceirosViagem slug={destination.slug} cidade={destination.name} />
 
           <div className="pt-4 border-t border-[#111111]/15">
             <h3 className="text-lg font-semibold text-[#111111] mb-4">Avaliações dos visitantes</h3>
