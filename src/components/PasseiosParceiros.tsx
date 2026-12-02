@@ -18,9 +18,15 @@ export interface PasseioParceiro {
   url: string;
 }
 
-export function linkGetYourGuide(cidade: string): string {
+/** Campanha por destino (ex.: froc-bonito): o painel da GetYourGuide mostra quais destinos vendem mais. */
+export function campanhaGyg(slug?: string): string {
+  const s = String(slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+  return s ? `froc-${s}` : 'froc-rota';
+}
+
+export function linkGetYourGuide(cidade: string, slug?: string): string {
   const q = encodeURIComponent(`${cidade}, Brasil`);
-  return `https://www.getyourguide.com.br/s/?q=${q}&partner_id=${GYG_PARTNER_ID}&utm_medium=online_publisher&cmp=froc-rota`;
+  return `https://www.getyourguide.com.br/s/?q=${q}&partner_id=${GYG_PARTNER_ID}&utm_medium=online_publisher&cmp=${campanhaGyg(slug)}`;
 }
 
 export function textoDuracao(min: number | null): string {
@@ -162,14 +168,14 @@ export const PasseiosParceiros: React.FC<Props> = ({ slug, cidade, inicial }) =>
             data-gyg-widget="activities"
             data-gyg-number-of-items="3"
             data-gyg-partner-id={GYG_PARTNER_ID}
-            data-gyg-cmp="froc-rota"
+            data-gyg-cmp={campanhaGyg(slug)}
             data-gyg-q={`${cidade}, Brasil`}
           />
         </div>
       ) : null}
 
       <a
-        href={linkGetYourGuide(cidade)}
+        href={linkGetYourGuide(cidade, slug)}
         target="_blank"
         rel="sponsored noopener noreferrer"
         className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border-2 border-[#111111] text-xs font-bold text-[#111111] hover:bg-[#111111]/5"

@@ -114,6 +114,23 @@ function send(res: ApiResponse, status: number, body: string, type = 'text/html;
   res.end(body);
 }
 
+function redirect301(res: ApiResponse, path: string) {
+  res.statusCode = 301;
+  res.setHeader('Location', path);
+  res.setHeader('Cache-Control', 'public, s-maxage=3600');
+  res.end();
+}
+
+/** Para onde vai uma oferta que saiu do ar: a página do destino dela (ou a lista de destinos). */
+export async function destinoDeOfertaForaDoAr(slug: string, destinations: DestinationRow[]): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,160}$/.test(slug)) return null;
+  const snap = await adminDb.collection('listings').where('slug', '==', slug).limit(1).get();
+  if (snap.empty) return null;
+  const destId = Number(snap.docs[0].data().destinationId);
+  const d = destinations.find((x) => x.id === destId);
+  return d && findDestinoBrasil(d.slug) ? `/destinos/${d.slug}` : '/destinos';
+}
+
 function notFound(res: ApiResponse) {
   send(
     res,
@@ -438,7 +455,13 @@ ${more.length ? `<h2>Mais do blog</h2>${postCards(more)}` : ''}`,
 
     if (route === 'oferta') {
       const l = data.listings.find((x) => x.slug === slug);
-      if (!l) return notFound(res);
+      if (!l) {
+        // Oferta que existiu e saiu do ar (pausada, plano vencido, exemplo desativado): manda para o destino dela
+        // com 301, em vez de 404 (o Google já conhecia o endereço; assim não perde a visita nem acusa erro).
+        const destino = await destinoDeOfertaForaDoAr(slug, data.destinations);
+        if (destino) return redirect301(res, destino);
+        return notFound(res);
+      }
       const dest = data.destinations.find((d) => d.id === l.destinationId);
       const [reviews, merchantSnap] = await Promise.all([
         adminDb.collection('reviews').where('listingId', '==', l.id).get(),

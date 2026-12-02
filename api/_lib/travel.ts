@@ -1,5 +1,6 @@
 import { duffelMode, isMadrugada, searchDuffelOffers } from './duffel.js';
 import { getBrlRate } from './fx.js';
+import { bookingCjConfigurado } from './booking-cj.js';
 import { adminDb } from './firebase-admin.js';
 import { computePriceFromRule, resolvePricingRule } from './pricing.js';
 
@@ -76,6 +77,16 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         : 'Provisionar chave Google Maps Platform.',
     },
     {
+      provider: 'Booking.com (afiliado CJ)',
+      category: 'external_stays',
+      configured: bookingCjConfigurado(),
+      docsUrl: 'https://members.cj.com/',
+      requiredEnvVars: ['CJ_PID', 'CJ_BOOKING_AID'],
+      notes: bookingCjConfigurado()
+        ? 'Ativo: cada destino mostra "Onde ficar" com links rastreados do Booking.com (hospedagem, atrações, carros e voos). Comissão pelo CJ.'
+        : 'Aprovado no programa. Falta informar na Vercel o número do site no CJ (CJ_PID) e o número do link do Booking.com (CJ_BOOKING_AID).',
+    },
+    {
       provider: 'Trivago & Redes de Hospedagem (Afiliados/Partner)',
       category: 'ad_networks',
       configured: trivagoReady,
@@ -86,12 +97,13 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         : 'Pronto para conexão contratual/afiliada com Trivago e comparadores externos.',
     },
     {
-      provider: 'Parceiros Rodoviários & Transfers (ClickBus / Mobifacil)',
+      provider: 'Ônibus: Buser e DeÔnibus (afiliados Awin)',
       category: 'buses',
-      configured: Boolean(process.env.BUS_PARTNER_API_KEY),
-      docsUrl: 'https://www.clickbus.com.br/',
-      requiredEnvVars: ['BUS_PARTNER_API_KEY'],
-      notes: 'Integração via contrato comercial para linhas rodoviárias brasileiras.',
+      configured: true,
+      docsUrl: 'https://ui.awin.com/',
+      requiredEnvVars: [],
+      notes:
+        'Ativo: links rastreados da Awin (afiliado 3169538; Buser 121032, DeÔnibus 65292) na área de viagens e em cada destino. Buser paga 6% por passagem, cookie de 7 dias.',
     },
     {
       provider: 'Locadoras de Veículos (RentCars / Localiza)',

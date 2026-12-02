@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AVISO_AFILIADO, linkAwin, parceirosAwin } from '../lib/afiliados.ts';
 import { BellRing, Moon, Plane, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { CampoAeroporto } from './CampoAeroporto.tsx';
@@ -490,6 +491,26 @@ export const TravelAndConciergeSection: React.FC = () => {
             </div>
           )}
 
+        </div>
+
+        {/* Ônibus: parceiros afiliados (Awin). A compra é no site do parceiro. */}
+        <div className="mt-6 rounded-2xl border-2 border-[#111111]/15 bg-white p-6" data-nosnippet="" data-testid="viagens-onibus">
+          <div className="text-sm font-extrabold text-[#111111]">🚌 Prefere ir de ônibus?</div>
+          <p className="text-xs text-[#111111]/70 mt-1">{AVISO_AFILIADO}</p>
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {parceirosAwin('onibus').map((p) => (
+              <a
+                key={p.id}
+                href={linkAwin(p, 'froc-viagens')}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                className="p-3 rounded-xl border border-[#111111]/15 hover:border-[#111111] transition-colors"
+              >
+                <div className="text-sm font-bold text-[#111111]">{p.nome} ↗</div>
+                <div className="text-[11px] text-[#111111]/70 mt-0.5">{p.descricao}</div>
+              </a>
+            ))}
+          </div>
         </div>
       </section>
 

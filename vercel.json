@@ -93,6 +93,10 @@
       "destination": "/api/catalog?route=/passeios"
     },
     {
+      "source": "/api/hospedagens",
+      "destination": "/api/catalog?route=/hospedagens"
+    },
+    {
       "source": "/api/foto",
       "destination": "/api/catalog?route=/foto"
     },
