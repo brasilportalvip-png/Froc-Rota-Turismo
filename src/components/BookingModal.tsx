@@ -6,6 +6,24 @@ import { formatMoney } from '../i18n/translations.ts';
 import { FuturisticModalHeader } from './DesignSystem.tsx';
 import { IdentityVerification } from './IdentityVerification.tsx';
 
+/** Valor cobrado: sempre em reais e com centavos (o Mercado Pago cobra o valor exato). */
+export function formatBrlExato(cents: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 }).format(
+    (Number(cents) || 0) / 100
+  );
+}
+
+/** Hoje (fuso de Brasília) no formato AAAA-MM-DD. */
+export function hojeIso(now = Date.now()): string {
+  return new Date(now - 3 * 3600000).toISOString().slice(0, 10);
+}
+
+/** Soma dias a uma data AAAA-MM-DD. */
+export function somarDias(data: string, dias: number): string {
+  const t = Date.parse(`${data}T12:00:00Z`);
+  return new Date((Number.isFinite(t) ? t : Date.now()) + dias * 86400000).toISOString().slice(0, 10);
+}
+
 interface BookingModalProps {
   listing: Listing;
   slots: AvailabilitySlot[];
@@ -24,10 +42,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [checkInDate, setCheckInDate] = useState(
     slots[0]?.date ?? new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   );
-  const [checkOutDate, setCheckOutDate] = useState(
-    new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+  const [checkOutDate, setCheckOutDate] = useState(somarDias(slots[0]?.date ?? hojeIso(), 2));
+  // Nunca começa acima do que a oferta/horário aceita (o servidor recusaria).
+  const [guestsCount, setGuestsCount] = useState(() =>
+    Math.max(1, Math.min(2, Number(listing.capacity) || 1, Number(slots[0]?.availableSpots) || 30))
   );
-  const [guestsCount, setGuestsCount] = useState(2);
+  const slotAtual = slots.find((x) => x.id === selectedSlotId);
+  const maxPessoas = Math.max(1, Math.min(Number(listing.capacity) || 30, Number(slotAtual?.availableSpots) || 30));
+  const temHorario = slots.length > 0;
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'card'>('pix');
   const [guestNotes, setGuestNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -126,7 +148,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <div className="flex items-center justify-between text-sm font-extrabold text-[#111111] pt-2 border-t border-[#111111]/15">
                 <span>Valor total</span>
                 <span className="font-mono-tabular">
-                  {formatMoney(createdBooking.grossAmountCents, currency)}
+                  {formatBrlExato(createdBooking.grossAmountCents)}
                 </span>
               </div>
             </div>
@@ -188,7 +210,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     const id = Number(e.target.value);
                     setSelectedSlotId(id);
                     const found = slots.find((s) => s.id === id);
-                    if (found) setCheckInDate(found.date);
+                    if (found) {
+                      setCheckInDate(found.date);
+                      if (checkOutDate <= found.date) setCheckOutDate(somarDias(found.date, 1));
+                      setGuestsCount((g) => Math.min(g, Math.max(1, Number(found.availableSpots) || 1)));
+                    }
                   }}
                   className="w-full px-3 py-2.5 rounded-lg border border-[#111111]/15 text-sm bg-white"
                 >
@@ -209,9 +235,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <input
                   type="date"
                   value={checkInDate}
-                  onChange={(e) => setCheckInDate(e.target.value)}
+                  min={hojeIso()}
+                  // Com horários, a data é a do horário escolhido (o servidor confere as duas).
+                  readOnly={temHorario}
+                  onChange={(e) => {
+                    setCheckInDate(e.target.value);
+                    if (checkOutDate <= e.target.value) setCheckOutDate(somarDias(e.target.value, 1));
+                  }}
                   required
-                  className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-sm"
+                  className={`w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-sm ${temHorario ? 'bg-[#111111]/5' : ''}`}
                 />
               </div>
               {listing.moduleType === 'accommodation' ? (
@@ -220,6 +252,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <input
                     type="date"
                     value={checkOutDate}
+                    min={somarDias(checkInDate, 1)}
                     onChange={(e) => setCheckOutDate(e.target.value)}
                     required
                     className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-sm"
@@ -233,9 +266,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <input
                     type="number"
                     min={1}
-                    max={listing.capacity}
+                    max={maxPessoas}
                     value={guestsCount}
-                    onChange={(e) => setGuestsCount(Number(e.target.value))}
+                    onChange={(e) =>
+                      setGuestsCount(Math.max(1, Math.min(maxPessoas, Math.floor(Number(e.target.value)) || 1)))
+                    }
                     className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-sm"
                   />
                 </div>
@@ -292,12 +327,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <div className="p-4 rounded-2xl bg-[#FFFFFF] border-2 border-[#111111] space-y-1.5 text-xs">
               <div className="flex justify-between text-[#111111]/70">
                 <span>Subtotal ({units}x)</span>
-                <span className="font-mono-tabular">{formatMoney(baseTotalCents, currency)}</span>
+                <span className="font-mono-tabular">{formatBrlExato(baseTotalCents)}</span>
               </div>
               <div className="flex justify-between text-sm font-extrabold text-[#111111] pt-1.5 border-t border-[#111111]/15">
                 <span>Total a pagar</span>
-                <span className="font-mono-tabular">{formatMoney(finalTotalCents, currency)}</span>
+                <span className="font-mono-tabular">{formatBrlExato(finalTotalCents)}</span>
               </div>
+              {currency !== 'BRL' && (
+                <p className="text-[11px] text-[#111111]/60">
+                  Cobrança em reais. Aproximadamente {formatMoney(finalTotalCents, currency)}.
+                </p>
+              )}
             </div>
 
             <div className="text-[11px] text-[#111111]/75 inline-flex items-start gap-1.5">

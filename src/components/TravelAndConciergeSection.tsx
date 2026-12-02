@@ -566,6 +566,7 @@ export const TravelAndConciergeSection: React.FC = () => {
                       required
                       type="date"
                       value={cStart}
+                      min={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)}
                       onChange={(e) => setCStart(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border-2 border-[#111111]/15 text-sm focus:border-[#111111] outline-none"
                     />
@@ -576,6 +577,7 @@ export const TravelAndConciergeSection: React.FC = () => {
                       required
                       type="date"
                       value={cEnd}
+                      min={cStart}
                       onChange={(e) => setCEnd(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border-2 border-[#111111]/15 text-sm focus:border-[#111111] outline-none"
                     />

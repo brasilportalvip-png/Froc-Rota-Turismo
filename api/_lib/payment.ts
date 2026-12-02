@@ -98,6 +98,7 @@ export async function createMercadoPagoPreference(params: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(bodyPayload),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
@@ -150,7 +151,11 @@ export function verifyMercadoPagoWebhookSignature(params: {
     }
   }
 
-  const manifest = `id:${params.dataId};request-id:${params.xRequestIdHeader ?? ''};ts:${ts};`;
+  // Documentação do Mercado Pago: id alfanumérico vai em minúsculas; sem x-request-id, o trecho sai do manifesto.
+  const idPart = /^[0-9]+$/.test(params.dataId) ? params.dataId : params.dataId.toLowerCase();
+  const manifest = params.xRequestIdHeader
+    ? `id:${idPart};request-id:${params.xRequestIdHeader};ts:${ts};`
+    : `id:${idPart};ts:${ts};`;
   const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
 
   try {

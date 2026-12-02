@@ -400,11 +400,13 @@ export const AdminMasterPanel: React.FC<{
 
   const handleSubscriptionStatus = async (subId: number, status: string) => {
     try {
-      await apiFetch(`/api/admin/subscriptions/${subId}/status`, {
+      const r = await apiFetch<{ warning?: string }>(`/api/admin/subscriptions/${subId}/status`, {
         method: 'POST',
         body: JSON.stringify({ status }),
       });
-      notify(`Assinatura atualizada para ${status}.`, 'success');
+      const nome = status === 'suspended' ? 'suspensa' : status === 'cancelled' ? 'cancelada' : status;
+      if (r?.warning) notify(r.warning, 'error');
+      else notify(`Assinatura ${nome} e cobrança no cartão desligada.`, 'success');
       await loadAllAdmin();
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao atualizar assinatura.', 'error');

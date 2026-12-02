@@ -3,6 +3,7 @@ import { dispatchAgentTask } from './agents.js';
 import { adminDb } from './firebase-admin.js';
 import { nextSeqId } from './firestore-helpers.js';
 import { generateResilientJson, resolveGeminiKeySlots } from './gemini-resilience.js';
+import { liberarReservasVencidas } from './reservas.js';
 import { isPlanActive, MerchantLike, refreshMerchantListingsVisibility, verifyMerchantWithAI } from './merchant-status.js';
 import { getSiteKnowledgeText } from './site-knowledge.js';
 
@@ -161,6 +162,8 @@ export async function dailyPlanAndListingsJob() {
     eventName: 'DAILY_PLAN_EXPIRY',
     title: 'Vencimento de planos e anúncios no ar',
     executor: async () => {
+      // Reservas não pagas no prazo, de qualquer oferta, devolvem as vagas para venda todo dia.
+      const vencidas = await liberarReservasVencidas().catch(() => 0);
       const merchants = await adminDb.collection('merchants').get();
       const now = Date.now();
       for (const d of merchants.docs) {
@@ -184,7 +187,7 @@ export async function dailyPlanAndListingsJob() {
           await notifyUser(m.userUid, m.userId, 'Anúncios fora do ar', `Falta: ${r.blockers.join(', ')}.`, 'plan');
         }
       }
-      return `Avisos de vencimento: ${warned}. Anúncios retirados: ${suspended}. Anúncios liberados: ${activated}.`;
+      return `Reservas vencidas liberadas: ${vencidas}. Avisos de vencimento: ${warned}. Anúncios retirados: ${suspended}. Anúncios liberados: ${activated}.`;
     },
   });
   return { warned, suspended, activated };

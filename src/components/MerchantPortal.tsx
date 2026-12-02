@@ -1538,6 +1538,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
               required
               type="date"
               value={slotDate}
+              min={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)}
               onChange={(e) => setSlotDate(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-sm"
             />

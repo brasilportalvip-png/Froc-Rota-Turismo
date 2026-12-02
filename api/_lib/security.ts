@@ -5,7 +5,9 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_SANITIZE_DEPTH = 8;
 const MAX_STRING_LENGTH = 20000;
 
-export const ALLOWED_CORS_SUFFIXES = ['.vercel.app', '.run.app', '.aistudio.google.com'];
+export const ALLOWED_CORS_SUFFIXES = ['.run.app', '.aistudio.google.com'];
+/** Na Vercel só o próprio projeto (produção e prévias "froc-rota-turismo-*"), não qualquer site .vercel.app. */
+export const ALLOWED_VERCEL_PREFIX = 'froc-rota-turismo';
 
 /**
  * Strips ASCII control chars (except \n, \r, \t) and null bytes while keeping accents/UTF-8 intact.
@@ -166,6 +168,7 @@ export function isAllowedOrigin(origin: string, reqHost?: string): boolean {
     return true;
   }
 
+  if (host.endsWith('.vercel.app')) return host.startsWith(ALLOWED_VERCEL_PREFIX);
   return ALLOWED_CORS_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
