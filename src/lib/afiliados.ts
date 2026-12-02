@@ -36,6 +36,15 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     categoria: 'onibus',
     descricao: 'Compare passagens de várias viações e compre on-line.',
   },
+  {
+    id: 'avianca',
+    nome: 'Avianca',
+    awinmid: '123822',
+    site: 'https://www.avianca.com/pt/',
+    categoria: 'aereo',
+    descricao: 'Voos internacionais saindo do Brasil para a Colômbia, a América Latina e os EUA.',
+  },
+  // Aguardando aprovação na Awin (entram aqui quando aprovarem): GOL 32843, Azul 75746, Decolar 102459, LATAM 60535.
 ];
 
 /** Link rastreado da Awin. `clickref` identifica de onde veio a venda no relatório da Awin (ex.: o destino). */
