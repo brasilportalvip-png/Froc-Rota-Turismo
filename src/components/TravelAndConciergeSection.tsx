@@ -512,6 +512,27 @@ export const TravelAndConciergeSection: React.FC = () => {
             ))}
           </div>
         </div>
+        {/* Companhias aéreas: parceiros afiliados (Awin). Aparece só quando houver companhia aprovada. */}
+        {parceirosAwin('aereo').length > 0 && (
+          <div className="mt-4 rounded-2xl border-2 border-[#111111]/15 bg-white p-6" data-nosnippet="" data-testid="viagens-aereas">
+            <div className="text-sm font-extrabold text-[#111111]">✈️ Companhias aéreas parceiras</div>
+            <p className="text-xs text-[#111111]/70 mt-1">{AVISO_AFILIADO}</p>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {parceirosAwin('aereo').map((p) => (
+                <a
+                  key={p.id}
+                  href={linkAwin(p, 'froc-viagens-voos')}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  className="p-3 rounded-xl border border-[#111111]/15 hover:border-[#111111] transition-colors"
+                >
+                  <div className="text-sm font-bold text-[#111111]">{p.nome} ↗</div>
+                  <div className="text-[11px] text-[#111111]/70 mt-0.5">{p.descricao}</div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* MÓDULO 6 — FROC ROTA CONCIERGE */}

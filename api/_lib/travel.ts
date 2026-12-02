@@ -97,6 +97,15 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         : 'Pronto para conexão contratual/afiliada com Trivago e comparadores externos.',
     },
     {
+      provider: 'Companhias aéreas: Avianca (afiliado Awin)',
+      category: 'flights',
+      configured: true,
+      docsUrl: 'https://ui.awin.com/',
+      requiredEnvVars: [],
+      notes:
+        'Ativo: Avianca (123822) na área de viagens, em "Companhias aéreas parceiras". Aguardando aprovação: GOL 32843, Azul 75746, Decolar 102459, LATAM 60535.',
+    },
+    {
       provider: 'Ônibus: Buser e DeÔnibus (afiliados Awin)',
       category: 'buses',
       configured: true,
