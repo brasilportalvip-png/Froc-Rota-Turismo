@@ -41,6 +41,8 @@ interface AdminOverview {
     destinationsCount: number;
     listingsCount: number;
     bookingsCount: number;
+    refundRequestedCount?: number;
+    disputedCount?: number;
     gmvCents: number;
     commissionRevenueCents: number;
   };
@@ -159,6 +161,9 @@ export const AdminMasterPanel: React.FC<{
   const [finance, setFinance] = useState<FinancePayload | null>(null);
   const [agentsData, setAgentsData] = useState<AgentsPayload | null>(null);
   const [posts, setPosts] = useState<EditorialPost[]>([]);
+  // Chave do jornal: null = ainda carregando.
+  const [jornal, setJornal] = useState<{ postsDiariosAtivos: boolean; atualizadoEm: string | null; atualizadoPor: string | null } | null>(null);
+  const [salvandoJornal, setSalvandoJornal] = useState(false);
   const [popups, setPopups] = useState<PopupTemplate[]>([]);
   const [popupCategories, setPopupCategories] = useState<string[]>([]);
   const [popupCatFilter, setPopupCatFilter] = useState<string>('all');
@@ -194,8 +199,9 @@ export const AdminMasterPanel: React.FC<{
   };
 
   const [tab, setTab] = useState<
-    'merchants' | 'trust' | 'radar' | 'finance' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
+    'merchants' | 'trust' | 'radar' | 'finance' | 'bookings' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
   >(getDefaultAllowedTab);
+  const [filtroReservas, setFiltroReservas] = useState<'pendencias' | 'todas'>('pendencias');
 
   // Forms & filters
   const [proposalDraft, setProposalDraft] = useState<Record<number, { summary: string; amount: string }>>({});
@@ -300,8 +306,11 @@ export const AdminMasterPanel: React.FC<{
       }
       if (hasAdminPermission('editorial')) {
         loaders.push(
-          apiFetch<{ posts: EditorialPost[] }>('/api/admin/posts')
-            .then((r) => setPosts(r.posts || []))
+          apiFetch<{ posts: EditorialPost[]; jornal?: { postsDiariosAtivos: boolean; atualizadoEm: string | null; atualizadoPor: string | null } }>('/api/admin/posts')
+            .then((r) => {
+              setPosts(r.posts || []);
+              if (r.jornal) setJornal(r.jornal);
+            })
             .catch(() => {})
         );
         loaders.push(
@@ -435,6 +444,27 @@ export const AdminMasterPanel: React.FC<{
       await loadAllAdmin();
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao acionar agente.', 'error');
+    }
+  };
+
+  const handleToggleJornal = async () => {
+    if (!jornal || salvandoJornal) return;
+    const ligar = !jornal.postsDiariosAtivos;
+    if (!ligar && !window.confirm('Desligar os posts diários? Nenhuma matéria nova será criada automaticamente até você ligar de novo. As matérias já publicadas continuam no site.')) {
+      return;
+    }
+    setSalvandoJornal(true);
+    try {
+      const r = await apiFetch<{ jornal: { postsDiariosAtivos: boolean; atualizadoEm: string | null; atualizadoPor: string | null } }>(
+        '/api/admin/posts/settings',
+        { method: 'PATCH', body: JSON.stringify({ postsDiariosAtivos: ligar }) }
+      );
+      setJornal(r.jornal);
+      notify(ligar ? 'Posts diários LIGADOS: 5 matérias novas por dia.' : 'Posts diários DESLIGADOS: nenhuma matéria automática será criada.', 'success');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Erro ao salvar a chave do jornal.', 'error');
+    } finally {
+      setSalvandoJornal(false);
     }
   };
 
@@ -633,8 +663,17 @@ export const AdminMasterPanel: React.FC<{
                   show: hasAdminPermission('security') || hasAdminPermission('agents') || hasAdminPermission('merchants'),
                 },
                 { id: 'finance', label: 'Motor Financeiro & Planos', show: hasAdminPermission('finance') },
+                {
+                  id: 'bookings',
+                  label: `🧾 Reservas${
+                    (data.metrics.refundRequestedCount || 0) + (data.metrics.disputedCount || 0) > 0
+                      ? ` · ${(data.metrics.refundRequestedCount || 0) + (data.metrics.disputedCount || 0)} pendência(s)`
+                      : ''
+                  }`,
+                  show: hasAdminPermission('finance'),
+                },
                 { id: 'agents', label: '🤖 200 Agentes IA', show: hasAdminPermission('agents') },
-                { id: 'editorial', label: `📰 5 Posts Diários (${posts.length})`, show: hasAdminPermission('editorial') },
+                { id: 'editorial', label: `📰 Jornal${jornal?.postsDiariosAtivos === false ? ' · OFF' : ''} (${posts.length})`, show: hasAdminPermission('editorial') },
                 { id: 'popups', label: `📣 Pop-ups (${popups.length})`, show: hasAdminPermission('editorial') },
                 { id: 'concierge', label: `Concierge (${data.conciergeRequests.length})`, show: hasAdminPermission('overview') },
                 { id: 'subadmins', label: 'Sub-Admins RBAC', show: dbUser?.role === 'admin' },
@@ -1084,9 +1123,144 @@ export const AdminMasterPanel: React.FC<{
               </div>
             )}
 
+            {tab === 'bookings' && (
+              <div className="space-y-4" data-testid="admin-reservas">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-[#111111]">Reservas</h4>
+                    <p className="text-xs text-[#111111]/70">
+                      Reembolsos pedidos depois de 7 dias e pagamentos contestados precisam de ação no painel do Mercado Pago.
+                      Quando o reembolso é feito lá, a reserva muda para “Reembolsada” sozinha.
+                    </p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    {(['pendencias', 'todas'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setFiltroReservas(f)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                          filtroReservas === f ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-[#111111] border-[#111111]/20'
+                        }`}
+                      >
+                        {f === 'pendencias' ? 'Pendências' : 'Todas'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {(() => {
+                  const STATUS_ADMIN: Record<string, { texto: string; cor: string }> = {
+                    pending_payment: { texto: 'Aguardando pagamento', cor: 'bg-[#FFF7D6] text-[#7A5B00]' },
+                    confirmed: { texto: 'Confirmada e paga', cor: 'bg-[#E7F8EC] text-[#14692C]' },
+                    completed: { texto: 'Concluída', cor: 'bg-[#E7F8EC] text-[#14692C]' },
+                    cancelled: { texto: 'Cancelada', cor: 'bg-[#F0F0F0] text-[#444444]' },
+                    expired: { texto: 'Vencida sem pagamento', cor: 'bg-[#F0F0F0] text-[#444444]' },
+                    refunded: { texto: 'Reembolsada', cor: 'bg-[#F0F0F0] text-[#444444]' },
+                    refund_requested: { texto: 'Reembolso a fazer', cor: 'bg-[#FFE8E6] text-[#B42318]' },
+                    disputed: { texto: 'Contestada no Mercado Pago', cor: 'bg-[#FFE8E6] text-[#B42318]' },
+                  };
+                  const lista = (data.bookings || []).filter((b) =>
+                    filtroReservas === 'todas' ? true : b.status === 'refund_requested' || b.status === 'disputed'
+                  );
+                  if (lista.length === 0) {
+                    return (
+                      <div className="p-6 rounded-xl border border-[#111111]/15 bg-white text-sm text-[#111111]/70">
+                        {filtroReservas === 'pendencias' ? 'Nenhuma pendência. Tudo em dia. ✅' : 'Nenhuma reserva ainda.'}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="overflow-x-auto rounded-xl border border-[#111111]/15 bg-white">
+                      <table className="w-full text-xs">
+                        <thead className="bg-[#F7F7F7] text-[#111111]/70">
+                          <tr>
+                            <th className="text-left p-2.5 font-semibold">Código</th>
+                            <th className="text-left p-2.5 font-semibold">Situação</th>
+                            <th className="text-left p-2.5 font-semibold">Data do serviço</th>
+                            <th className="text-right p-2.5 font-semibold">Valor</th>
+                            <th className="text-right p-2.5 font-semibold">Comissão</th>
+                            <th className="text-left p-2.5 font-semibold">Pagamento MP</th>
+                            <th className="text-left p-2.5 font-semibold">Criada em</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {lista.map((b) => {
+                            const st = STATUS_ADMIN[b.status] || { texto: b.status, cor: 'bg-[#F0F0F0] text-[#444444]' };
+                            return (
+                              <tr key={b.id} className="border-t border-[#111111]/10">
+                                <td className="p-2.5 font-mono font-semibold">{b.bookingCode}</td>
+                                <td className="p-2.5">
+                                  <span className={`px-2 py-0.5 rounded-full font-bold ${st.cor}`}>{st.texto}</span>
+                                </td>
+                                <td className="p-2.5">
+                                  {b.checkInDate}
+                                  {b.checkOutDate ? ` → ${b.checkOutDate}` : ''}
+                                </td>
+                                <td className="p-2.5 text-right font-mono">{formatMoney(Number(b.grossAmountCents) || 0, 'BRL')}</td>
+                                <td className="p-2.5 text-right font-mono">{formatMoney(Number(b.commissionCents) || 0, 'BRL')}</td>
+                                <td className="p-2.5 font-mono">{b.paymentRef || '—'}</td>
+                                <td className="p-2.5">{b.createdAt ? new Date(b.createdAt).toLocaleString('pt-BR') : '—'}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
             {tab === 'editorial' && (
               <div className="space-y-6">
                 <AdminFotosPanel />
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border-2 ${
+                    jornal?.postsDiariosAtivos === false ? 'bg-[#FFF5F5] border-[#D92D20]' : 'bg-[#F3FFF0] border-[#1E9E3E]'
+                  }`}
+                  data-testid="jornal-chave"
+                >
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-bold text-[#111111]">Posts diários automáticos</h4>
+                    <p className="text-xs text-[#111111]/75 mt-0.5">
+                      {jornal === null
+                        ? 'Carregando…'
+                        : jornal.postsDiariosAtivos
+                        ? 'LIGADO: o site cria 5 matérias novas por dia, sozinho.'
+                        : 'DESLIGADO: nenhuma matéria automática é criada. As já publicadas continuam no site.'}
+                    </p>
+                    {jornal?.atualizadoEm ? (
+                      <p className="text-[11px] text-[#111111]/55 mt-0.5">
+                        Alterado em {new Date(jornal.atualizadoEm).toLocaleString('pt-BR')}
+                        {jornal.atualizadoPor ? ` por ${jornal.atualizadoPor}` : ''}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={jornal?.postsDiariosAtivos === true}
+                    aria-label="Ligar ou desligar os posts diários"
+                    onClick={handleToggleJornal}
+                    disabled={jornal === null || salvandoJornal}
+                    className={`relative inline-flex h-9 w-[92px] shrink-0 items-center rounded-full border-2 border-[#111111] transition-colors disabled:opacity-50 ${
+                      jornal?.postsDiariosAtivos === false ? 'bg-[#E5E5E5]' : 'bg-[#1E9E3E]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute text-[11px] font-extrabold ${
+                        jornal?.postsDiariosAtivos === false ? 'right-2.5 text-[#111111]' : 'left-2.5 text-white'
+                      }`}
+                    >
+                      {jornal?.postsDiariosAtivos === false ? 'OFF' : 'ON'}
+                    </span>
+                    <span
+                      className={`inline-block h-6 w-6 rounded-full bg-white border-2 border-[#111111] shadow transition-transform ${
+                        jornal?.postsDiariosAtivos === false ? 'translate-x-1' : 'translate-x-[58px]'
+                      }`}
+                    />
+                  </button>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-white border border-[#111111]/15">
                   <div>
                     <h4 className="text-sm font-semibold text-[#111111] flex items-center gap-2">
@@ -1100,7 +1274,9 @@ export const AdminMasterPanel: React.FC<{
                   <button
                     type="button"
                     onClick={handleRunDailyFivePosts}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-[#39FF14] text-xs font-semibold"
+                    disabled={jornal?.postsDiariosAtivos === false}
+                    title={jornal?.postsDiariosAtivos === false ? 'Ligue os posts diários para usar' : undefined}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#111111] text-[#39FF14] text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Completar 5 Posts de Hoje</span>

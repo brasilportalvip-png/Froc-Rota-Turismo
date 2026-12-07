@@ -30,6 +30,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const job = getQuery(req).job || 'agentes';
     if (job === 'jornal') {
       const r = await runDailyFivePostsBatch();
+      if ('desligado' in r && r.desligado) {
+        sendJson(res, 200, { ok: true, job, skipped: r.skipped });
+        return;
+      }
       // Avisa o Bing (IndexNow) das matérias novas; o Google acha pelo sitemap.
       const pinged = await pingIndexNow(['/blog', '/sitemap.xml', ...r.created.map((p) => `/blog/${p.slug}`)]);
       sendJson(res, 200, { ok: true, job, date: r.date, created: r.created.length, indexNow: pinged });
