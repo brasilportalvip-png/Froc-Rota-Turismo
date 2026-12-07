@@ -91,6 +91,27 @@ export function parceirosAwin(categoria: ParceiroAwin['categoria']): ParceiroAwi
   return AWIN_PARCEIROS.filter((p) => p.categoria === categoria);
 }
 
+/**
+ * Skyscanner (programa de afiliados na Impact, conta 8372535). Comissão sobre o que o Skyscanner ganha
+ * quando o cliente vai comprar no site da companhia/agência. `u` = página de destino; `subId1` = de onde veio o clique.
+ */
+export const SKYSCANNER_LINK_BASE = 'https://skyscanner.pxf.io/c/8372535/1027991/13416';
+
+/** Página do Skyscanner Brasil: trecho já escolhido quando houver os dois aeroportos (códigos de 3 letras). */
+export function urlSkyscannerVoos(origem?: string, destino?: string): string {
+  const o = String(origem || '').trim().toUpperCase();
+  const d = String(destino || '').trim().toUpperCase();
+  if (/^[A-Z]{3}$/.test(o) && /^[A-Z]{3}$/.test(d) && o !== d) return `https://www.skyscanner.com.br/flights/${o}/${d}/`;
+  return 'https://www.skyscanner.com.br/';
+}
+
+export function linkSkyscanner(paginaDestino: string, subId?: string): string {
+  const q = new URLSearchParams({ u: paginaDestino });
+  const ref = String(subId || '').replace(/[^a-z0-9-]/gi, '').slice(0, 50);
+  if (ref) q.set('subId1', ref);
+  return `${SKYSCANNER_LINK_BASE}?${q.toString()}`;
+}
+
 /** Texto padrão de transparência (CONAR / regras dos programas de afiliados). */
 export const AVISO_AFILIADO =
   'Links de parceiros: a compra é feita no site do parceiro, com as regras de cancelamento de cada um. O Froc Rota pode receber comissão, sem custo extra para você.';
