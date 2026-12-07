@@ -33,7 +33,7 @@ import {
   getMercadoPagoOAuthConfig,
   verifyOAuthState,
 } from './_lib/oauth.js';
-import { dataValida, hojeBrasil } from './_lib/reservas.js';
+import { dataValida, hojeBrasil, reservaSeguraVaga } from './_lib/reservas.js';
 import { ensureSeeded } from './_lib/seed.js';
 
 interface MerchantDoc {
@@ -264,6 +264,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const existing = await findUserMerchant();
       if (existing) {
         sendJson(res, 409, { error: 'Esta conta já possui um cadastro comercial ativo.' });
+        return;
+      }
+      // Mesmo CPF/CNPJ em outra conta: bloqueia (evita alguém anunciar com o documento de outra empresa).
+      const mesmoDocumento = await adminDb.collection('merchants').where('documentNumber', '==', docDigits).limit(1).get();
+      if (!mesmoDocumento.empty) {
+        sendJson(res, 409, {
+          error: 'Este CPF/CNPJ já está cadastrado em outra conta. Se a empresa é sua, fale com o atendimento.',
+          code: 'DOCUMENT_IN_USE',
+        });
+        return;
+      }
+      // Clique duplo no botão: só o primeiro pedido cria o cadastro.
+      const travaRef = adminDb.collection('_locks').doc(`merchant-onboard-${user.id}`);
+      const travou = await adminDb.runTransaction(async (tx) => {
+        const t = await tx.get(travaRef);
+        const desde = t.exists ? Date.parse(String(t.data()?.at || '')) : 0;
+        if (t.exists && Date.now() - desde < 2 * 60000) return false;
+        tx.set(travaRef, { at: new Date().toISOString() });
+        return true;
+      });
+      if (!travou) {
+        sendJson(res, 409, { error: 'Seu cadastro já está sendo processado. Aguarde alguns segundos e atualize a página.' });
         return;
       }
 
@@ -512,6 +534,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Dados obrigatórios do anúncio ausentes.' });
         return;
       }
+      const precoCentavos = Math.round(Number(priceBrl) * 100);
+      if (!Number.isFinite(precoCentavos) || precoCentavos < 1000 || precoCentavos > 10000000) {
+        sendJson(res, 400, { error: 'Informe um preço entre R$ 10,00 e R$ 100.000,00.' });
+        return;
+      }
 
       const destSnap = await adminDb
         .collection('destinations')
@@ -558,7 +585,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         slug,
         summary: String(summary || title).slice(0, 240),
         description: String(description || summary || title).slice(0, 2000),
-        priceCents: Math.max(1000, Math.round(Number(priceBrl) * 100)),
+        priceCents: precoCentavos,
         promoPriceCents: null,
         promoLabel: null,
         currency: 'BRL',
@@ -593,22 +620,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       await adminDb.collection('listings').doc(String(id)).set(created);
 
-      const today = new Date();
-      for (const offset of [1, 3, 5]) {
-        const slotId = await nextSeqId('availability_slots');
-        await adminDb
-          .collection('availability_slots')
-          .doc(String(slotId))
-          .set({
-            id: slotId,
-            listingId: id,
-            date: new Date(today.getTime() + offset * 86400000).toISOString().slice(0, 10),
-            timeSlot: moduleType === 'accommodation' ? 'Diária' : '09:30',
-            totalSpots: cap,
-            availableSpots: cap,
-            priceOverrideCents: null,
-          });
-      }
+      // Sem horários inventados: o anunciante cadastra as datas no calendário. Sem horários, o cliente
+      // reserva por data e o site respeita a capacidade do anúncio (hospedagem: sem datas que se cruzam).
 
       await recordAuditLog({
         actorUserId: user.id,
@@ -834,15 +847,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
-      const activeBookings = await adminDb
-        .collection('bookings')
-        .where('listingId', '==', listingId)
-        .where('status', '==', 'confirmed')
-        .limit(1)
-        .get();
-      if (!activeBookings.empty) {
+      // Reserva paga, em contestação ou aguardando pagamento no prazo impede excluir.
+      const reservasDoAnuncio = await adminDb.collection('bookings').where('listingId', '==', listingId).get();
+      const agoraIso = new Date().toISOString();
+      if (reservasDoAnuncio.docs.some((d) => reservaSeguraVaga(d.data() as { status?: string; expiresAt?: string | null }, agoraIso))) {
         sendJson(res, 409, {
-          error: 'Este anúncio possui reservas confirmadas ativas. Pause-o em vez de excluir.',
+          error: 'Este anúncio tem reservas pagas ou aguardando pagamento. Pause-o em vez de excluir.',
         });
         return;
       }
@@ -1068,6 +1078,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
       } catch (mpErr) {
         console.error('Mercado Pago preapproval failed:', mpErr);
+      }
+      if (!checkoutUrl) {
+        // Sem link de pagamento a assinatura não pode ficar "pendente" para sempre.
         await adminDb.collection('merchant_subscriptions').doc(String(id)).set({ status: 'failed' }, { merge: true });
         sendJson(res, 502, {
           error: 'O Mercado Pago recusou criar a assinatura. Confira se o e-mail da sua conta Mercado Pago é o mesmo deste cadastro.',

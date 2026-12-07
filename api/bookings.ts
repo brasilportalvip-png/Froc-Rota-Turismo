@@ -326,8 +326,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         // Mesmo preço que o cliente vê: horário com preço próprio > preço promocional > preço normal.
         let unitPriceCents = listing.promoPriceCents && listing.promoPriceCents > 0 ? listing.promoPriceCents : listing.priceCents;
 
-        // Oferta sem horários cadastrados: confere as reservas já feitas para não vender a mesma data duas vezes.
-        if (!slotId) {
+        // Hospedagem (sempre) e ofertas sem horários: confere as reservas já feitas para não vender a mesma data duas vezes.
+        if (!slotId || listing.moduleType === 'accommodation') {
           const outras = await tx.get(adminDb.collection('bookings').where('listingId', '==', listing.id));
           const agoraIso = new Date().toISOString();
           const ativas = outras.docs

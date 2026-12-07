@@ -638,11 +638,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         commissionBps?: number;
         maxListings?: number;
       }>(req);
-      const updates = {
-        monthlyPriceCents: Math.max(0, Number(body.monthlyPriceCents) || 0),
-        commissionBps: Math.max(100, Math.min(4000, Number(body.commissionBps) || 1200)),
-        maxListings: Math.max(1, Number(body.maxListings) || 3),
-      };
+      // Só muda o que foi enviado (antes, esquecer um campo zerava o preço e o plano sumia do site).
+      const updates: Record<string, number> = {};
+      if (body.monthlyPriceCents !== undefined) {
+        const preco = Math.round(Number(body.monthlyPriceCents));
+        if (!Number.isFinite(preco) || preco < 100) {
+          sendJson(res, 400, { error: 'Preço mensal inválido (mínimo R$ 1,00, em centavos).' });
+          return;
+        }
+        updates.monthlyPriceCents = preco;
+      }
+      if (body.commissionBps !== undefined) updates.commissionBps = Math.max(100, Math.min(4000, Number(body.commissionBps) || 1200));
+      if (body.maxListings !== undefined) updates.maxListings = Math.max(1, Math.floor(Number(body.maxListings) || 1));
+      if (Object.keys(updates).length === 0) {
+        sendJson(res, 400, { error: 'Nada para alterar.' });
+        return;
+      }
       await ref.update(updates);
 
       await recordAuditLog({
@@ -1293,10 +1304,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       const updates: Record<string, unknown> = {
         ...(body.markupFixedBrl !== undefined
-          ? { markupFixedCents: Math.max(0, Math.round(Number(body.markupFixedBrl) * 100)) }
+          ? { markupFixedCents: Math.max(0, Math.round(Number(body.markupFixedBrl) * 100) || 0) }
           : {}),
         ...(body.markupPercent !== undefined
-          ? { markupBps: Math.max(0, Math.round(Number(body.markupPercent) * 100)) }
+          ? { markupBps: Math.max(0, Math.round(Number(body.markupPercent) * 100) || 0) }
           : {}),
         ...(body.active !== undefined ? { active: Boolean(body.active) } : {}),
         updatedAt: new Date().toISOString(),
