@@ -92,13 +92,17 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
     }
     if (!reviewText.trim()) return;
     try {
-      const res = await apiFetch<{ review: ReviewItem }>('/api/reviews', {
+      const res = await apiFetch<{ review: ReviewItem & { hidden?: boolean }; message?: string }>('/api/reviews', {
         method: 'POST',
         body: JSON.stringify({ listingId: listing.id, rating: reviewRating, comment: reviewText }),
       });
-      setReviews((prev) => [{ ...res.review, authorName: dbUser.name }, ...prev]);
       setReviewText('');
-      notify('Avaliação registrada!', 'success');
+      if (res.review?.hidden || res.message) {
+        notify(res.message || 'Sua avaliação ficou em análise.', 'info');
+      } else {
+        setReviews((prev) => [{ ...res.review, authorName: dbUser.name }, ...prev]);
+        notify('Avaliação registrada!', 'success');
+      }
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao enviar avaliação.', 'error');
     }

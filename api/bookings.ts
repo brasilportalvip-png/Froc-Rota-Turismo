@@ -24,7 +24,16 @@ import {
   refundMercadoPagoPayment,
 } from './_lib/payment.js';
 import { merchantBlockers, type MerchantLike } from './_lib/merchant-status.js';
-import { BookingDoc, PRAZO_ARREPENDIMENTO_MS, hojeBrasil, lerVaga, liberarReservasVencidas, validarDatas } from './_lib/reservas.js';
+import {
+  BookingDoc,
+  PRAZO_ARREPENDIMENTO_MS,
+  hojeBrasil,
+  lerVaga,
+  liberarReservasVencidas,
+  periodosSeCruzam,
+  reservaSeguraVaga,
+  validarDatas,
+} from './_lib/reservas.js';
 import { recordImmutableLedgerEntry } from './_lib/pricing.js';
 import { ensureSeeded } from './_lib/seed.js';
 
@@ -317,6 +326,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         // Mesmo preço que o cliente vê: horário com preço próprio > preço promocional > preço normal.
         let unitPriceCents = listing.promoPriceCents && listing.promoPriceCents > 0 ? listing.promoPriceCents : listing.priceCents;
 
+        // Oferta sem horários cadastrados: confere as reservas já feitas para não vender a mesma data duas vezes.
+        if (!slotId) {
+          const outras = await tx.get(adminDb.collection('bookings').where('listingId', '==', listing.id));
+          const agoraIso = new Date().toISOString();
+          const ativas = outras.docs
+            .map((d) => d.data() as { status?: string; expiresAt?: string | null; checkInDate?: string; checkOutDate?: string | null; guestsCount?: number })
+            .filter((b) => reservaSeguraVaga(b, agoraIso));
+          if (listing.moduleType === 'accommodation') {
+            const saida = String(checkOutDate);
+            if (ativas.some((b) => periodosSeCruzam(String(b.checkInDate ?? ''), b.checkOutDate ?? null, String(checkInDate), saida))) {
+              throw new Error('DATES_TAKEN');
+            }
+          } else {
+            const ocupadas = ativas
+              .filter((b) => String(b.checkInDate ?? '') === String(checkInDate))
+              .reduce((soma, b) => soma + Number(b.guestsCount || 0), 0);
+            if (ocupadas + guests > Number(listing.capacity || 0)) throw new Error('INSUFFICIENT_SPOTS');
+          }
+        }
+
         if (slotId) {
           const slotRef = adminDb.collection('availability_slots').doc(String(Number(slotId)));
           const slotSnap = await tx.get(slotRef);
@@ -483,6 +512,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       if (msg === 'SLOT_DATE_MISMATCH') {
         sendJson(res, 400, { error: 'A data não confere com o horário escolhido. Escolha o horário de novo.' });
+        return;
+      }
+      if (msg === 'DATES_TAKEN') {
+        sendJson(res, 409, { error: 'Estas datas já estão reservadas. Escolha outras datas.', code: 'DATES_TAKEN' });
         return;
       }
       if (msg === 'CAPACITY_EXCEEDED' || msg === 'INSUFFICIENT_SPOTS') {

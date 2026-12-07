@@ -3,6 +3,7 @@
  */
 import type { Transaction } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin.js';
+export { periodosSeCruzam, reservaSeguraVaga } from './periodos.js';
 
 export interface BookingDoc {
   id: number;
