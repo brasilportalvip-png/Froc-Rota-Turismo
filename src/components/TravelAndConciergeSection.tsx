@@ -9,7 +9,10 @@ import { FlightOffers, type OfertaVoo } from './FlightOffers.tsx';
 import { formatMoney, TRANSLATIONS } from '../i18n/translations.ts';
 
 
-export const TravelAndConciergeSection: React.FC = () => {
+/** `parte`: "voos" = só passagens (topo da página), "concierge" = só o concierge, "tudo" = os dois juntos. */
+export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'concierge' }> = ({ parte = 'tudo' }) => {
+  const mostrarVoos = parte !== 'concierge';
+  const mostrarConcierge = parte !== 'voos';
   const { apiFetch, dbUser, language, requestLogin, notify } = useApp();
   const t = TRANSLATIONS[language];
 
@@ -239,6 +242,7 @@ export const TravelAndConciergeSection: React.FC = () => {
   return (
     <div className="space-y-20">
       {/* MÓDULO 5 — FROC ROTA VIAGENS */}
+      {mostrarVoos && (
       <section id="viagens" className="scroll-mt-24">
         <div className="max-w-3xl mb-8">
           <div className="text-xs font-bold uppercase tracking-wider text-[#FF1493]">
@@ -574,8 +578,10 @@ export const TravelAndConciergeSection: React.FC = () => {
           </div>
         )}
       </section>
+      )}
 
       {/* MÓDULO 6 — FROC ROTA CONCIERGE */}
+      {mostrarConcierge && (
       <section id="concierge" className="scroll-mt-24">
         <div className="rounded-2xl bg-[#111111] border-2 border-[#FFD700] text-white p-8 md:p-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start shadow-xl">
           <div className="lg:col-span-5 space-y-4">
@@ -735,6 +741,7 @@ export const TravelAndConciergeSection: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 };
