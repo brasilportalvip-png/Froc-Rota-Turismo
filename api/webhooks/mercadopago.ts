@@ -110,9 +110,42 @@ export async function reconcileMercadoPagoPayment(
     return Number.isFinite(mId) ? getSellerAccessToken(Number(mId)) : null;
   };
 
+  const mesmoPagamento = String(booking.paymentRef ?? '') === String(paymentId);
+
+  // Contestação encerrada a favor do parceiro: o Mercado Pago volta o pagamento para "aprovado".
+  // A reserva volta a ficar confirmada (antes o site devolvia o dinheiro ao cliente por engano).
+  if (mpStatus === 'approved' && mesmoPagamento && booking.status === 'disputed') {
+    await adminDb.runTransaction(async (tx) => {
+      const fresh = await tx.get(bookingDoc.ref);
+      if (String(fresh.data()?.status) !== 'disputed') return;
+      const agora = new Date().toISOString();
+      tx.update(bookingDoc.ref, { status: 'confirmed', updatedAt: agora, paymentIssue: 'dispute_resolved' });
+      tx.set(adminDb.collection('payments').doc(String(booking.id)), { status: 'paid', updatedAt: agora }, { merge: true });
+    });
+    await recordAuditLog({ action: 'PAYMENT_DISPUTE_RESOLVED', entityType: 'booking', entityId: booking.bookingCode, details: { paymentId } });
+    return { confirmed: true, entityType: 'booking', reason: 'dispute_resolved' };
+  }
+
+  // Reembolso feito pela equipe no painel do Mercado Pago (cancelamento após 7 dias ou contestação perdida).
+  if ((mpStatus === 'refunded' || mpStatus === 'charged_back') && mesmoPagamento && ['refund_requested', 'disputed'].includes(booking.status)) {
+    const agora = new Date().toISOString();
+    await adminDb.runTransaction(async (tx) => {
+      const fresh = await tx.get(bookingDoc.ref);
+      const atual = String(fresh.data()?.status);
+      if (!['refund_requested', 'disputed'].includes(atual)) return;
+      // Em "refund_requested" as vagas já voltaram no cancelamento; em contestação ainda estavam seguradas.
+      const vaga = atual === 'disputed' ? await lerVaga(tx, booking.slotId) : null;
+      tx.update(bookingDoc.ref, { status: 'refunded', updatedAt: agora, paymentIssue: mpStatus });
+      if (vaga) tx.update(vaga.ref, { availableSpots: vaga.disponiveis + Number(booking.guestsCount || 0) });
+      tx.set(adminDb.collection('payments').doc(String(booking.id)), { status: 'refunded', updatedAt: agora }, { merge: true });
+    });
+    await recordAuditLog({ action: 'PAYMENT_REVERSED_WEBHOOK', entityType: 'booking', entityId: booking.bookingCode, details: { mpStatus, paymentId } });
+    return { confirmed: false, entityType: 'booking', reason: 'booking_refunded' };
+  }
+
   // Estorno, contestação (chargeback) ou cancelamento de um pagamento que confirmou a reserva.
   if (['refunded', 'charged_back', 'cancelled', 'in_mediation'].includes(mpStatus)) {
-    if (booking.status !== 'confirmed' || String(booking.paymentRef ?? '') !== String(paymentId)) {
+    if (booking.status !== 'confirmed' || !mesmoPagamento) {
       return { confirmed: false, entityType: 'booking', reason: `ignored_${mpStatus}` };
     }
     const novo = mpStatus === 'refunded' || mpStatus === 'cancelled' ? 'refunded' : 'disputed';
@@ -141,7 +174,8 @@ export async function reconcileMercadoPagoPayment(
   if (!check.ok) {
     // Dinheiro aprovado que não pode confirmar a reserva (reserva vencida/cancelada, pagamento em dobro
     // ou valor diferente): devolve automaticamente para o cliente não ficar no prejuízo.
-    const pagamentoRepetido = booking.status === 'confirmed' && String(booking.paymentRef ?? '') === String(paymentId);
+    // O próprio pagamento que confirmou a reserva nunca é devolvido automaticamente (aviso repetido do MP).
+    const pagamentoRepetido = mesmoPagamento;
     if (mpStatus === 'approved' && !pagamentoRepetido) {
       const token = await sellerTokenDaReserva();
       const devolvido = token ? await refundMercadoPagoPayment(String(paymentId), token) : false;

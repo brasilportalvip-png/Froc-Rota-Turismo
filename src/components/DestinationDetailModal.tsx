@@ -37,6 +37,8 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // A lista carregada já contém as opiniões do banco: somar as duas contava cada opinião duas vezes.
+  const totalOpinioes = Math.max(qtdOpinioes, reviews.length);
 
   useEffect(() => {
     let active = true;
@@ -83,13 +85,18 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
     if (!comment.trim()) return;
     setSubmitting(true);
     try {
-      const res = await apiFetch<{ review: ReviewItem }>('/api/reviews', {
+      const res = await apiFetch<{ review: ReviewItem & { hidden?: boolean }; message?: string }>('/api/reviews', {
         method: 'POST',
         body: JSON.stringify({ destinationId: destination.id, rating, comment }),
       });
-      setReviews((prev) => [{ ...res.review, authorName: dbUser.name }, ...prev]);
       setComment('');
-      notify('Avaliação publicada!', 'success');
+      if (res.review?.hidden || res.message) {
+        // Ficou em análise pela moderação: não aparece na lista até a equipe liberar.
+        notify(res.message || 'Sua avaliação ficou em análise.', 'info');
+      } else {
+        setReviews((prev) => [{ ...res.review, authorName: dbUser.name }, ...prev]);
+        notify('Avaliação publicada!', 'success');
+      }
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao publicar avaliação.', 'error');
     } finally {
@@ -170,7 +177,7 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                   {nota > 0 ? nota.toFixed(2) : 'Novo'}
                 </span>
                 <span className="text-xs font-sans font-semibold text-[#111111]/70">
-                  {qtdOpinioes + reviews.length > 0 ? `(${qtdOpinioes + reviews.length} opiniões)` : '(seja o primeiro a avaliar)'}
+                  {totalOpinioes > 0 ? `(${totalOpinioes} ${totalOpinioes === 1 ? 'opinião' : 'opiniões'})` : '(seja o primeiro a avaliar)'}
                 </span>
               </div>
             </div>
