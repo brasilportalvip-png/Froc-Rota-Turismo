@@ -146,7 +146,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
               />
               <div className="inline-flex items-center gap-1 font-mono-tabular text-[#111111] font-semibold">
                 <Star className="w-3.5 h-3.5 fill-[#D9A441] text-[#D9A441]" />
-                <span>{listing.reviewCount > 0 && listing.ratingAvg > 0 ? listing.ratingAvg.toFixed(2) : 'Novo'}</span>
+                <span>{Number(listing.reviewCount) > 0 && Number(listing.ratingAvg) > 0 ? Number(listing.ratingAvg).toFixed(2) : 'Novo'}</span>
               </div>
             </div>
 
@@ -155,7 +155,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
               <p className="text-sm text-[#111111]/70 leading-relaxed mt-2">{listing.description}</p>
             </div>
 
-            {listing.amenitiesJson.length > 0 && (
+            {Array.isArray(listing.amenitiesJson) && listing.amenitiesJson.length > 0 && (
               <div>
                 <h4 className="text-sm font-semibold text-[#111111] mb-2">
                   Comodidades e itens inclusos
@@ -168,7 +168,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
               </div>
             )}
 
-            {listing.menuOrScheduleJson.length > 0 && (
+            {Array.isArray(listing.menuOrScheduleJson) && listing.menuOrScheduleJson.length > 0 && (
               <div>
                 <h4 className="text-sm font-semibold text-[#111111] mb-2">
                   {listing.moduleType === 'gastronomy' ? 'Cardápio em destaque' : 'Programação'}

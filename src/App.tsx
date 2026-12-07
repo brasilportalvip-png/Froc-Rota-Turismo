@@ -16,6 +16,7 @@ import { EditorialDailySection } from './components/EditorialDailySection.tsx';
 import { BuscaSite } from './components/BuscaSite.tsx';
 import type { AcaoBusca } from './lib/buscaSite.ts';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { importComRecarga } from './lib/versaoNova.ts';
 import { PromoPopupEngine } from './components/PromoPopupEngine.tsx';
 import { VitrineBrasil } from './components/VitrineBrasil.tsx';
 import { VitrinePremium } from './components/VitrinePremium.tsx';
@@ -35,33 +36,33 @@ const CATEGORIA_PT: Record<string, string> = {
 };
 
 // Code splitting for modals & heavy dashboards
-const DestinationDetailModal = React.lazy(() =>
+const DestinationDetailModal = React.lazy(importComRecarga(() =>
   import('./components/DestinationDetailModal.tsx').then((m) => ({ default: m.DestinationDetailModal }))
-);
-const ListingDetailModal = React.lazy(() =>
+));
+const ListingDetailModal = React.lazy(importComRecarga(() =>
   import('./components/ListingDetailModal.tsx').then((m) => ({ default: m.ListingDetailModal }))
-);
-const BookingModal = React.lazy(() =>
+));
+const BookingModal = React.lazy(importComRecarga(() =>
   import('./components/BookingModal.tsx').then((m) => ({ default: m.BookingModal }))
-);
-const FrocRotaAIModal = React.lazy(() =>
+));
+const FrocRotaAIModal = React.lazy(importComRecarga(() =>
   import('./components/FrocRotaAIModal.tsx').then((m) => ({ default: m.FrocRotaAIModal }))
-);
-const MerchantPortal = React.lazy(() =>
+));
+const MerchantPortal = React.lazy(importComRecarga(() =>
   import('./components/MerchantPortal.tsx').then((m) => ({ default: m.MerchantPortal }))
-);
-const TouristAccount = React.lazy(() =>
+));
+const TouristAccount = React.lazy(importComRecarga(() =>
   import('./components/TouristAccount.tsx').then((m) => ({ default: m.TouristAccount }))
-);
-const AdminMasterPanel = React.lazy(() =>
+));
+const AdminMasterPanel = React.lazy(importComRecarga(() =>
   import('./components/AdminMasterPanel.tsx').then((m) => ({ default: m.AdminMasterPanel }))
-);
-const LegalComplianceModal = React.lazy(() =>
+));
+const LegalComplianceModal = React.lazy(importComRecarga(() =>
   import('./components/LegalComplianceModal.tsx').then((m) => ({ default: m.LegalComplianceModal }))
-);
-const RealtimeChatDrawer = React.lazy(() =>
+));
+const RealtimeChatDrawer = React.lazy(importComRecarga(() =>
   import('./components/RealtimeChatDrawer.tsx').then((m) => ({ default: m.RealtimeChatDrawer }))
-);
+));
 
 const LazyFallback = () => (
   <div className="fixed inset-0 z-[92] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
@@ -738,7 +739,7 @@ function FrocRotaPlatform() {
                           </span>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFD700] text-[#111111] font-mono-tabular font-extrabold border border-[#111111]">
                             <Star className="w-3.5 h-3.5 fill-[#111111] text-[#111111]" />
-                            {dest.reviewCount > 0 && dest.ratingAvg > 0 ? dest.ratingAvg.toFixed(2) : 'Novo'}
+                            {Number(dest.reviewCount) > 0 && Number(dest.ratingAvg) > 0 ? Number(dest.ratingAvg).toFixed(2) : 'Novo'}
                           </span>
                         </div>
                         <h3 className="text-xl font-extrabold text-[#111111] mt-1.5">
@@ -957,7 +958,7 @@ function FrocRotaPlatform() {
                           </span>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FFD700] text-[#111111] font-mono-tabular font-extrabold border border-[#111111]">
                             <Star className="w-3.5 h-3.5 fill-[#111111] text-[#111111]" />
-                            {item.reviewCount > 0 && item.ratingAvg > 0 ? item.ratingAvg.toFixed(2) : 'Novo'}
+                            {Number(item.reviewCount) > 0 && Number(item.ratingAvg) > 0 ? Number(item.ratingAvg).toFixed(2) : 'Novo'}
                           </span>
                         </div>
                         <h3 className="text-lg font-extrabold text-[#111111] leading-snug">

@@ -9,6 +9,7 @@ import { FuturisticModalHeader } from './DesignSystem.tsx';
 import { PasseiosParceiros } from './PasseiosParceiros.tsx';
 import { ParceirosViagem } from './ParceirosViagem.tsx';
 import { BotaoFrocX } from './BotaoFrocX.tsx';
+import { BlocoSeguro } from './BlocoSeguro.tsx';
 
 interface DestinationDetailModalProps {
   destination: Destination;
@@ -24,6 +25,11 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
   onOpenAiForDestination,
 }) => {
   const { apiFetch, currency, dbUser, requestLogin, notify } = useApp();
+  // Dados vindos do banco podem estar incompletos (destino antigo, campo faltando): nunca quebrar a tela.
+  const nota = Number(destination.ratingAvg) || 0;
+  const qtdOpinioes = Number(destination.reviewCount) || 0;
+  const orcamentoDia = Number(destination.avgBudgetDayCents) || 0;
+  const atracoes = Array.isArray(destination.highlightsJson) ? destination.highlightsJson.filter(Boolean).map(String) : [];
   const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,11 +42,11 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
     let active = true;
     setLoading(true);
     fetch(`/api/destinations/${encodeURIComponent(destination.slug)}`)
-      .then((r) => r.json())
-      .then((data) => {
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data: { listings?: unknown; reviews?: unknown }) => {
         if (!active) return;
-        setRelatedListings(data.listings || []);
-        setReviews(data.reviews || []);
+        setRelatedListings(Array.isArray(data?.listings) ? (data.listings as Listing[]) : []);
+        setReviews(Array.isArray(data?.reviews) ? (data.reviews as ReviewItem[]) : []);
       })
       .catch(() => {})
       .finally(() => {
@@ -134,10 +140,12 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                 <Navigation className="w-3.5 h-3.5" />
                 <span>Abrir no Mapa</span>
               </a>
-              <BotaoFrocX
-                destino={{ nome: destination.name, lat: destination.lat, lng: destination.lng, cidade: destination.name, uf: destination.state }}
-                texto={`Ir até ${destination.name} de Froc X`}
-              />
+              <BlocoSeguro nome="botao-froc-x">
+                <BotaoFrocX
+                  destino={{ nome: destination.name, lat: destination.lat, lng: destination.lng, cidade: destination.name, uf: destination.state }}
+                  texto={`Ir até ${destination.name} de Froc X`}
+                />
+              </BlocoSeguro>
             </div>
           </div>
         </div>
@@ -146,11 +154,11 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-6 border-b border-[#111111]/15">
             <div>
               <div className="text-xs font-bold text-[#111111]/65">
-                {destination.avgBudgetDayCents > 0 ? 'Orçamento médio diário' : 'Região'}
+                {orcamentoDia > 0 ? 'Orçamento médio diário' : 'Região'}
               </div>
               <div className="text-xl font-extrabold text-[#111111] font-mono-tabular mt-1">
-                {destination.avgBudgetDayCents > 0
-                  ? `${formatMoney(destination.avgBudgetDayCents, currency)} / dia`
+                {orcamentoDia > 0
+                  ? `${formatMoney(orcamentoDia, currency)} / dia`
                   : `${destination.region} · ${destination.state}`}
               </div>
             </div>
@@ -159,10 +167,10 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
               <div className="text-xl font-extrabold text-[#111111] font-mono-tabular mt-1 inline-flex items-center gap-1.5">
                 <span className="px-2 py-0.5 rounded-md bg-[#FFD700] text-[#111111] border border-[#111111] inline-flex items-center gap-1 text-sm">
                   <Star className="w-3.5 h-3.5 fill-[#111111]" />
-                  {destination.ratingAvg > 0 ? destination.ratingAvg.toFixed(2) : 'Novo'}
+                  {nota > 0 ? nota.toFixed(2) : 'Novo'}
                 </span>
                 <span className="text-xs font-sans font-semibold text-[#111111]/70">
-                  {destination.reviewCount + reviews.length > 0 ? `(${destination.reviewCount + reviews.length} opiniões)` : '(seja o primeiro a avaliar)'}
+                  {qtdOpinioes + reviews.length > 0 ? `(${qtdOpinioes + reviews.length} opiniões)` : '(seja o primeiro a avaliar)'}
                 </span>
               </div>
             </div>
@@ -217,14 +225,16 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                 </div>
                 <p className="text-xs text-[#111111]/70 mt-1 leading-relaxed">{destination.howToGet}</p>
               </div>
-              <div className="pt-3 border-t border-[#111111]/15">
-                <div className="text-xs font-semibold text-[#111111] mb-2">Principais atrações</div>
-                <ul className="space-y-1 text-xs text-[#111111]/70">
-                  {destination.highlightsJson.map((h) => (
-                    <li key={h}>· {h}</li>
-                  ))}
-                </ul>
-              </div>
+              {atracoes.length > 0 ? (
+                <div className="pt-3 border-t border-[#111111]/15">
+                  <div className="text-xs font-semibold text-[#111111] mb-2">Principais atrações</div>
+                  <ul className="space-y-1 text-xs text-[#111111]/70">
+                    {atracoes.map((h, i) => (
+                      <li key={`${i}-${h}`}>· {h}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -265,7 +275,7 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                         {item.title}
                       </div>
                       <div className="text-xs font-semibold text-[#111111] font-mono-tabular mt-1">
-                        {formatMoney(item.priceCents, currency)}
+                        {formatMoney(Number(item.priceCents) || 0, currency)}
                       </div>
                     </div>
                   </button>
@@ -274,9 +284,13 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
             )}
           </div>
 
-          <PasseiosParceiros slug={destination.slug} cidade={destination.name} />
+          <BlocoSeguro nome="passeios-parceiros">
+            <PasseiosParceiros slug={destination.slug} cidade={destination.name} />
+          </BlocoSeguro>
 
-          <ParceirosViagem slug={destination.slug} cidade={destination.name} />
+          <BlocoSeguro nome="parceiros-viagem">
+            <ParceirosViagem slug={destination.slug} cidade={destination.name} />
+          </BlocoSeguro>
 
           <div className="pt-4 border-t border-[#111111]/15">
             <h3 className="text-lg font-semibold text-[#111111] mb-4">Avaliações dos visitantes</h3>
@@ -314,7 +328,7 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                 <p className="text-xs text-[#111111]/70">Seja o primeiro visitante a avaliar.</p>
               ) : (
                 reviews.map((rev) => (
-                  <div key={rev.id} className="p-4 rounded-lg bg-white border border-[#111111]/15">
+                  <div key={rev.id ?? `${rev.authorName}-${rev.comment}`} className="p-4 rounded-lg bg-white border border-[#111111]/15">
                     <div className="flex items-center justify-between text-xs text-[#111111]/70">
                       <span className="font-semibold text-[#111111]">{rev.authorName}</span>
                       <span className="font-mono-tabular">Nota {rev.rating}/5</span>
