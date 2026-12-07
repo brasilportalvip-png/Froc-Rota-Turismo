@@ -143,7 +143,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-005',
@@ -162,7 +162,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
 
   // 2. Promoções de voos (POP-006 .. POP-010)
@@ -259,7 +259,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
 
   // 3. Hospedagens (POP-011 .. POP-015)
@@ -280,7 +280,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-012',
@@ -299,7 +299,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-013',
@@ -318,7 +318,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-014',
@@ -337,7 +337,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-015',
@@ -474,7 +474,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-022',
@@ -493,7 +493,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-023',
@@ -512,7 +512,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-024',
@@ -531,7 +531,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-025',
@@ -571,7 +571,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-027',
@@ -590,7 +590,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-028',
@@ -609,7 +609,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-029',
@@ -789,7 +789,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
   {
     code: 'POP-038',
     title: 'Jornal Froc Rota: Agenda de Temporadas',
-    description: 'Acompanhe os 5 artigos diários inéditos sobre roteiros, clima e eventos regionais.',
+    description: 'Roteiros, clima e eventos regionais no Jornal Froc Rota.',
     ctaLabel: 'Ler Jornal Diário',
     targetAction: 'section:#publicacoes',
     category: 'Eventos',
@@ -902,7 +902,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-044',
@@ -921,7 +921,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-045',
@@ -940,7 +940,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-046',
@@ -959,14 +959,14 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
 
   // 11. Oportunidades especiais (POP-047 .. POP-050)
   {
     code: 'POP-047',
-    title: 'Plano Anunciante Básico: R$ 100 / 30 Dias',
-    description: 'Publique até 5 serviços com mapa, fotos, horários e renovação flexível.',
+    title: 'Plano Anunciante Básico: R$ 100 por mês',
+    description: '1 anúncio no ar com mapa, fotos, calendário e pagamento pelo Mercado Pago. Renova sozinho todo mês.',
     ctaLabel: 'Começar a anunciar',
     targetAction: 'modal:merchant',
     category: 'Oportunidades especiais',
@@ -1018,7 +1018,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-050',
@@ -1037,7 +1037,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
 
   // 12. Novidades (POP-051 .. POP-054)
@@ -1058,7 +1058,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-052',
@@ -1077,7 +1077,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
   {
     code: 'POP-053',
@@ -1115,9 +1115,38 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
     displayRule: 'engaged_scroll',
     validFrom: '2025-01-01',
     validUntil: '2028-12-31',
-    active: true,
+    active: false, // anúncio sem oferta real ou com termo técnico (pop-ups verdadeiros v1)
   },
 ];
+
+/** Pop-ups que anunciavam ofertas inexistentes (empresas de exemplo) ou termos técnicos: saem do ar no banco. */
+export const POPUPS_FORA_DO_AR_V1 = [
+  'POP-004', 'POP-005', 'POP-010', 'POP-011', 'POP-012', 'POP-013', 'POP-014', 'POP-021', 'POP-022', 'POP-023',
+  'POP-024', 'POP-026', 'POP-027', 'POP-028', 'POP-043', 'POP-044', 'POP-045', 'POP-046', 'POP-049', 'POP-050',
+  'POP-051', 'POP-052', 'POP-054',
+];
+
+/** Correção dos textos dos pop-ups já gravados no banco (roda uma vez). */
+export async function migrarPopupsVerdadeirosV1(): Promise<void> {
+  const markerRef = adminDb.collection('_meta').doc('popups_verdadeiros_v1');
+  const marker = await markerRef.get();
+  if (marker.exists && marker.data()?.completed === true) return;
+  const now = new Date().toISOString();
+  const fora = new Set(POPUPS_FORA_DO_AR_V1);
+  const textos = new Map(
+    READY_POPUP_MODELS.filter((m) => m.code === 'POP-038' || m.code === 'POP-047').map((m) => [m.code, { title: m.title, description: m.description }])
+  );
+  const snap = await adminDb.collection('popup_templates').get();
+  const batch = adminDb.batch();
+  for (const d of snap.docs) {
+    const code = String((d.data() as { code?: string }).code);
+    if (fora.has(code)) batch.set(d.ref, { active: false, updatedAt: now }, { merge: true });
+    const novo = textos.get(code);
+    if (novo) batch.set(d.ref, { ...novo, updatedAt: now }, { merge: true });
+  }
+  batch.set(markerRef, { completed: true, migratedAt: now }, { merge: true });
+  await batch.commit();
+}
 
 export async function ensurePopupsSeeded(): Promise<void> {
   const countSnap = await adminDb.collection('popup_templates').count().get();
