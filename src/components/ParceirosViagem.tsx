@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BedDouble, Bus, ExternalLink } from 'lucide-react';
+import { BedDouble, Bus, ExternalLink, Plane } from 'lucide-react';
 import { AVISO_AFILIADO, linkAwin, parceirosAwin } from '../lib/afiliados.ts';
 
 interface LinksBooking {
@@ -40,6 +40,8 @@ export const ParceirosViagem: React.FC<Props> = ({ slug, cidade, bookingInicial 
   }, [slug, bookingInicial]);
 
   const onibus = parceirosAwin('onibus');
+  const hoteis = parceirosAwin('hospedagem');
+  const voosNacionais = parceirosAwin('aereo').filter((p) => p.nacional);
   const extrasBooking = [
     { url: booking.atracoes, texto: 'Atrações' },
     { url: booking.carros, texto: 'Aluguel de carro' },
@@ -76,6 +78,46 @@ export const ParceirosViagem: React.FC<Props> = ({ slug, cidade, bookingInicial 
               ))}
             </div>
           ) : null}
+        </div>
+      ) : null}
+
+      {hoteis.length > 0 ? (
+        <div className="mb-3 flex flex-wrap gap-2" data-testid="hoteis-links">
+          {hoteis.map((p) => (
+            <a
+              key={p.id}
+              href={linkAwin(p, `froc-${slug}`, p.buscaPorCidade?.(cidade))}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border-2 border-[#111111] text-[#111111] text-xs font-bold hover:bg-[#111111] hover:text-white transition-colors"
+            >
+              <BedDouble className="w-4 h-4" /> Ver hotéis em {cidade} na {p.nome} <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          ))}
+        </div>
+      ) : null}
+
+      {voosNacionais.length > 0 ? (
+        <div className="mb-3" data-testid="voos-links">
+          <div className="text-xs font-bold text-[#111111] mb-1.5 inline-flex items-center gap-1.5">
+            <Plane className="w-4 h-4" /> Voos para {cidade}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {voosNacionais.map((p) => (
+              <a
+                key={p.id}
+                href={linkAwin(p, `froc-${slug}`)}
+                target="_blank"
+                rel="sponsored noopener noreferrer"
+                className="p-3 rounded-xl border border-[#111111]/15 hover:border-[#111111] bg-white transition-colors"
+              >
+                <div className="text-sm font-bold text-[#111111] inline-flex items-center gap-1">
+                  {p.nome} <ExternalLink className="w-3 h-3" />
+                </div>
+                <div className="text-[11px] text-[#111111]/70 mt-0.5">{p.descricao}</div>
+              </a>
+            ))}
+          </div>
         </div>
       ) : null}
 

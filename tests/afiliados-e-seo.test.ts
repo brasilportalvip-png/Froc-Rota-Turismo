@@ -71,7 +71,7 @@ test('Telas: "Onde ficar e como chegar" no destino, ônibus na área de viagens,
   const pv = read('src/components/ParceirosViagem.tsx');
   assert.match(pv, /\/api\/hospedagens\?d=/);
   assert.match(pv, /data-nosnippet/);
-  assert.equal((pv.match(/rel="sponsored noopener noreferrer"/g) || []).length, 3);
+  assert.equal((pv.match(/rel="sponsored noopener noreferrer"/g) || []).length, 5);
   const viagens = read('src/components/TravelAndConciergeSection.tsx');
   assert.match(viagens, /parceirosAwin\('onibus'\)/);
   assert.match(viagens, /rel="sponsored noopener noreferrer"/);

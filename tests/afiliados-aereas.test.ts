@@ -14,10 +14,10 @@ test('Avianca BR (Awin 123822) entra como companhia aérea parceira com link ras
   assert.equal(u.searchParams.get('ued'), 'https://www.avianca.com/pt/');
 });
 
-test('Só companhias aprovadas aparecem (GOL, Azul, Decolar e LATAM ainda não)', () => {
+test('Só companhias aprovadas aparecem (GOL, Decolar e LATAM ainda não)', () => {
   const ids = parceirosAwin('aereo').map((p) => p.id);
-  assert.deepEqual(ids, ['avianca']);
-  for (const pendente of ['32843', '75746', '102459', '60535']) {
+  assert.deepEqual(ids, ['avianca', 'azul']);
+  for (const pendente of ['32843', '102459', '60535']) {
     assert.equal(AWIN_PARCEIROS.some((p) => p.awinmid === pendente), false, pendente);
   }
   assert.equal(parceirosAwin('onibus').length, 2);

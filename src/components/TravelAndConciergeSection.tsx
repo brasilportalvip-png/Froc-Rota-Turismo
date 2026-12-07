@@ -533,6 +533,30 @@ export const TravelAndConciergeSection: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Seguro viagem: parceiro afiliado (Awin). */}
+        {parceirosAwin('seguro').length > 0 && (
+          <div className="mt-4 rounded-2xl border-2 border-[#111111]/15 bg-white p-6" data-nosnippet="" data-testid="viagens-seguro">
+            <div className="text-sm font-extrabold text-[#111111]">🛡️ Seguro viagem</div>
+            <p className="text-xs text-[#111111]/70 mt-1">
+              Para viagens internacionais, muitos países exigem seguro com cobertura médica (a Europa, por exemplo). {AVISO_AFILIADO}
+            </p>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {parceirosAwin('seguro').map((p) => (
+                <a
+                  key={p.id}
+                  href={linkAwin(p, 'froc-viagens-seguro')}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  className="p-3 rounded-xl border border-[#111111]/15 hover:border-[#111111] transition-colors"
+                >
+                  <div className="text-sm font-bold text-[#111111]">{p.nome} ↗</div>
+                  <div className="text-[11px] text-[#111111]/70 mt-0.5">{p.descricao}</div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* MÓDULO 6 — FROC ROTA CONCIERGE */}

@@ -13,10 +13,14 @@ export interface ParceiroAwin {
   nome: string;
   /** Número do anunciante na Awin (awinmid). */
   awinmid: string;
-  /** Página do parceiro para onde o cliente vai. */
+  /** Página do parceiro para onde o cliente vai. Vazio = página padrão do anunciante na Awin. */
   site: string;
-  categoria: 'onibus' | 'aereo' | 'carros' | 'hospedagem' | 'passeios';
+  categoria: 'onibus' | 'aereo' | 'carros' | 'hospedagem' | 'passeios' | 'seguro';
   descricao: string;
+  /** Companhia aérea com voos domésticos: aparece também em "como chegar" de cada destino. */
+  nacional?: boolean;
+  /** Monta a página de busca do parceiro já filtrada pela cidade do destino. */
+  buscaPorCidade?: (cidade: string) => string;
 }
 
 export const AWIN_PARCEIROS: ParceiroAwin[] = [
@@ -44,12 +48,40 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     categoria: 'aereo',
     descricao: 'Voos internacionais saindo do Brasil para a Colômbia, a América Latina e os EUA.',
   },
-  // Aguardando aprovação na Awin (entram aqui quando aprovarem): GOL 32843, Azul 75746, Decolar 102459, LATAM 60535.
+  {
+    id: 'azul',
+    nome: 'Azul',
+    awinmid: '75746',
+    site: 'https://www.voeazul.com.br/',
+    categoria: 'aereo',
+    nacional: true,
+    descricao: 'A companhia com mais cidades no Brasil, inclusive destinos do interior.',
+  },
+  {
+    id: 'hoteis',
+    nome: 'Hoteis.com',
+    awinmid: '117697',
+    site: 'https://www.hoteis.com/',
+    categoria: 'hospedagem',
+    descricao: 'Hotéis e pousadas com reserva on-line.',
+    buscaPorCidade: (cidade) => `https://www.hoteis.com/Hotel-Search?destination=${encodeURIComponent(`${cidade}, Brasil`)}`,
+  },
+  {
+    id: 'melhorseguro',
+    nome: 'Melhor Seguro',
+    awinmid: '120992',
+    site: '',
+    categoria: 'seguro',
+    descricao: 'Compare planos de seguro viagem de várias seguradoras e contrate on-line.',
+  },
+  // Aguardando aprovação na Awin (entram aqui quando aprovarem): GOL 32843, Decolar 102459, LATAM 60535.
 ];
 
 /** Link rastreado da Awin. `clickref` identifica de onde veio a venda no relatório da Awin (ex.: o destino). */
-export function linkAwin(p: Pick<ParceiroAwin, 'awinmid' | 'site'>, clickref?: string): string {
-  const q = new URLSearchParams({ awinmid: p.awinmid, awinaffid: AWIN_AFFILIATE_ID, ued: p.site });
+export function linkAwin(p: Pick<ParceiroAwin, 'awinmid' | 'site'>, clickref?: string, destino?: string): string {
+  const q = new URLSearchParams({ awinmid: p.awinmid, awinaffid: AWIN_AFFILIATE_ID });
+  const ued = destino || p.site;
+  if (ued) q.set('ued', ued);
   const ref = String(clickref || '').replace(/[^a-z0-9-]/gi, '').slice(0, 50);
   if (ref) q.set('clickref', ref);
   return `https://www.awin1.com/cread.php?${q.toString()}`;
