@@ -538,6 +538,12 @@ function FrocRotaPlatform() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <a
+                href="#viagens"
+                className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl border border-[#111111]/20 bg-[#FFFFFF] text-xs font-bold text-[#111111] hover:border-[#FF1493] hover:text-[#FF1493] whitespace-nowrap shrink-0 transition-colors"
+              >
+                ✈️ {t.travelsBtn}
+              </a>
+              <a
                 href="#mapa"
                 className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl border border-[#111111]/20 bg-[#FFFFFF] text-xs font-bold text-[#111111] hover:border-[#39FF14] hover:bg-[#39FF14]/15 whitespace-nowrap shrink-0 transition-colors"
               >
@@ -548,12 +554,6 @@ function FrocRotaPlatform() {
                 className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl border border-[#111111]/20 bg-[#FFFFFF] text-xs font-bold text-[#111111] hover:border-[#FFD700] hover:bg-[#FFD700]/20 whitespace-nowrap shrink-0 transition-colors"
               >
                 📰 Jornal Diário
-              </a>
-              <a
-                href="#viagens"
-                className="min-h-[40px] inline-flex items-center px-3.5 py-2 rounded-xl border border-[#111111]/20 bg-[#FFFFFF] text-xs font-bold text-[#111111] hover:border-[#FF1493] hover:text-[#FF1493] whitespace-nowrap shrink-0 transition-colors"
-              >
-                ✈️ {t.travelsBtn}
               </a>
               <button
                 type="button"
@@ -643,6 +643,29 @@ function FrocRotaPlatform() {
               </button>
             </div>
           )}
+
+          {/* ORDEM DA PÁGINA (pedido da dona): 1º passagens, 2º mapa, depois o resto. */}
+          {/* MÓDULO 5 — PASSAGENS & VIAGENS */}
+          <TravelAndConciergeSection parte="voos" />
+
+          {/* MAPA INTERATIVO & GEOLOCALIZAÇÃO */}
+          <section id="mapa" className="scroll-mt-24">
+            <div className="max-w-2xl mb-6">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF1493]">
+                📍 Mapa dos destinos
+              </div>
+              <h2 className="text-3xl md:text-4xl font-extrabold text-[#111111] mt-1">
+                {t.mapSectionTitle}
+              </h2>
+              <p className="text-sm text-[#111111]/75 mt-2 leading-relaxed">{t.mapSectionSub}</p>
+            </div>
+            <InteractiveMap
+              destinations={destinations}
+              listings={listings}
+              onSelectDestination={(d) => setSelectedDestination(d)}
+              onSelectListing={(l) => setSelectedListing(l)}
+            />
+          </section>
 
           {/* MÓDULO 1 — DESTINOS */}
           <section id="destinos" className="scroll-mt-24">
@@ -788,25 +811,6 @@ function FrocRotaPlatform() {
                 </button>
               </div>
             )}
-          </section>
-
-          {/* MAPA INTERATIVO & GEOLOCALIZAÇÃO */}
-          <section id="mapa" className="scroll-mt-24">
-            <div className="max-w-2xl mb-6">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#FF1493]">
-                📍 Mapa dos destinos
-              </div>
-              <h2 className="text-3xl md:text-4xl font-extrabold text-[#111111] mt-1">
-                {t.mapSectionTitle}
-              </h2>
-              <p className="text-sm text-[#111111]/75 mt-2 leading-relaxed">{t.mapSectionSub}</p>
-            </div>
-            <InteractiveMap
-              destinations={destinations}
-              listings={listings}
-              onSelectDestination={(d) => setSelectedDestination(d)}
-              onSelectListing={(l) => setSelectedListing(l)}
-            />
           </section>
 
           {/* Propaganda do Froc X Uber (app de corridas da Froc) */}
@@ -1013,8 +1017,8 @@ function FrocRotaPlatform() {
           {/* JORNAL EDITORIAL — 5 POSTS DIÁRIOS */}
           <EditorialDailySection initialPostSlug={initialPostSlug} />
 
-          {/* MÓDULOS 5 & 6 — VIAGENS & CONCIERGE */}
-          <TravelAndConciergeSection />
+          {/* MÓDULO 6 — CONCIERGE (as passagens ficam no topo da página) */}
+          <TravelAndConciergeSection parte="concierge" />
 
           {/* CHAMADA PARA PARCEIROS */}
           <section className="rounded-2xl border-2 border-[#111111] bg-[#FFFFFF] froc-gold-frame p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
