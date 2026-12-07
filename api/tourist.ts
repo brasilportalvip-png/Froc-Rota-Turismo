@@ -267,6 +267,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         apagarOnde('flight_alerts', 'numericUserId', user.id),
         apagarOnde('notifications', 'numericUserId', user.id),
       ]);
+      // Conversas de atendimento da própria pessoa: apagadas junto (podem ter telefone, endereço etc.).
+      const conversas = await adminDb.collection('conversations').where('ownerUid', '==', user.uid).get();
+      for (const c of conversas.docs) {
+        const msgs = await c.ref.collection('messages').get();
+        await Promise.all(msgs.docs.map((m) => m.ref.delete()));
+        await c.ref.delete();
+      }
       // Reservas e compras: ficam pelo prazo legal, sem nome, contato ou observações.
       await Promise.all(
         bookingsSnap.docs.map((d) =>
@@ -293,7 +300,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         action: 'ACCOUNT_DELETED_BY_USER',
         entityType: 'user',
         entityId: String(user.id),
-        details: { bookingsAnonymized: bookingsSnap.size },
+        details: { bookingsAnonymized: bookingsSnap.size, conversationsDeleted: conversas.size },
       });
       // Por último, o login: sem ele ninguém entra mais nesta conta.
       try {
@@ -713,7 +720,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         numericUserId: user.id,
         originIata: String(body.originIata).toUpperCase().slice(0, 3),
         destinationIata: String(body.destinationIata).toUpperCase().slice(0, 3),
-        targetPriceBrl: Math.max(50, Math.round(Number(body.targetPriceBrl))),
+        targetPriceBrl: Math.max(50, Math.round(Number(body.targetPriceBrl) || 0)),
         includeMadrugada: body.includeMadrugada !== false,
         active: true,
         createdAt: new Date().toISOString(),
@@ -914,6 +921,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
+      const orcamentoCentavos = Math.round(Number(budgetBrl) * 100);
+      if (!Number.isFinite(orcamentoCentavos) || orcamentoCentavos < 50000 || orcamentoCentavos > 1000000000) {
+        sendJson(res, 400, { error: 'Informe um orçamento a partir de R$ 500,00.' });
+        return;
+      }
+
       const id = await nextSeqId('concierge_requests');
       const requestCode = `CON-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
       const created = {
@@ -926,7 +939,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         startDate: String(startDate),
         endDate: String(endDate),
         travelersCount: Math.max(1, Math.min(30, Number(travelersCount) || 2)),
-        budgetCents: Math.max(50000, Math.round(Number(budgetBrl) * 100)),
+        budgetCents: orcamentoCentavos,
         tripStyle: String(tripStyle || 'Personalizado').slice(0, 80),
         notes: String(notes || '').slice(0, 1200),
         status: 'new',
