@@ -1,7 +1,7 @@
 import { adminDb } from './firebase-admin.js';
 import { ensure200AgentsSeeded } from './agents.js';
 import { computeEditorialHash, computeImageHash, EditorialPostDoc } from './editorial.js';
-import { ensurePopupsSeeded } from './popups.js';
+import { ensurePopupsSeeded, migrarPopupsVerdadeirosV1 } from './popups.js';
 import { nextSeqId } from './firestore-helpers.js';
 import { COMISSAO_MIN_BPS } from './leilao.js';
 import { DESTINOS_BRASIL } from './brasil-destinos.js';
@@ -35,6 +35,7 @@ async function runSeedAll() {
   await migrateBusinessRulesV2();
   await migratePlanosLeilaoV3();
   await migrateDestinosBrasilV1();
+  await migrarPopupsVerdadeirosV1();
 }
 
 /**
