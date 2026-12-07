@@ -121,7 +121,7 @@ export const VitrinePremium: React.FC<Props> = ({ listings, onOpenListing, onAdv
                     </span>
                     {l.reviewCount > 0 && (
                       <span className="text-[11px] font-bold inline-flex items-center gap-0.5">
-                        <Star className="w-3 h-3 fill-[#FFD700] text-[#FFD700]" /> {l.ratingAvg.toFixed(1)}
+                        <Star className="w-3 h-3 fill-[#FFD700] text-[#FFD700]" /> {(Number(l.ratingAvg) || 0).toFixed(1)}
                       </span>
                     )}
                   </div>

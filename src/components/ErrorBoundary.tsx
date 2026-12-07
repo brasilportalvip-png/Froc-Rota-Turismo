@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
+import { ehErroDeVersaoAntiga, recarregarParaVersaoNova } from '../lib/versaoNova.ts';
 
 interface Props {
   children: ReactNode;
@@ -24,6 +25,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Froc Rota ErrorBoundary:', error, errorInfo);
+    if (ehErroDeVersaoAntiga(error)) recarregarParaVersaoNova();
   }
 
   public render() {
