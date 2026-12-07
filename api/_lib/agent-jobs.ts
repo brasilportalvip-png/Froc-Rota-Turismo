@@ -171,11 +171,19 @@ export async function dailyPlanAndListingsJob() {
         if (!m.userUid) continue; // exemplos de catálogo
         const exp = m.planExpiresAt ? Date.parse(m.planExpiresAt) : NaN;
         if (Number.isFinite(exp) && exp > now && exp - now < 3 * 86400000) {
+          // Quem cancelou a cobrança automática recebe o aviso certo: o plano vence (não renova sozinho).
+          const subs = await adminDb.collection('merchant_subscriptions').where('merchantId', '==', m.id).get();
+          const renovaSozinho = subs.docs.some((s) => {
+            const sd = s.data() as { status?: string; autoRenew?: boolean };
+            return sd.status === 'active' && sd.autoRenew !== false;
+          });
           await notifyUser(
             m.userUid,
             m.userId,
-            'Seu plano renova em breve',
-            'A cobrança automática no cartão acontece nos próximos dias. Se o cartão mudou, atualize no Mercado Pago para seus anúncios não saírem do ar.',
+            renovaSozinho ? 'Seu plano renova em breve' : 'Seu plano vence em breve',
+            renovaSozinho
+              ? 'A cobrança automática no cartão acontece nos próximos dias. Se o cartão mudou, atualize no Mercado Pago para seus anúncios não saírem do ar.'
+              : 'A cobrança automática está desligada. Para seus anúncios continuarem no ar, assine o plano de novo no Painel do Anunciante antes do vencimento.',
             'plan'
           );
           warned += 1;
