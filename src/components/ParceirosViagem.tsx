@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BedDouble, Bus, ExternalLink, Plane } from 'lucide-react';
-import { AVISO_AFILIADO, linkAwin, parceirosAwin } from '../lib/afiliados.ts';
+import { AVISO_AFILIADO, linkAwin, linkSkyscanner, parceirosAwin, urlSkyscannerVoos } from '../lib/afiliados.ts';
 
 interface LinksBooking {
   hospedagem?: string;
@@ -97,12 +97,24 @@ export const ParceirosViagem: React.FC<Props> = ({ slug, cidade, bookingInicial 
         </div>
       ) : null}
 
-      {voosNacionais.length > 0 ? (
+      {/* Voos: Skyscanner compara todas as companhias; as aéreas parceiras vêm em seguida. */}
         <div className="mb-3" data-testid="voos-links">
           <div className="text-xs font-bold text-[#111111] mb-1.5 inline-flex items-center gap-1.5">
             <Plane className="w-4 h-4" /> Voos para {cidade}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a
+              href={linkSkyscanner(urlSkyscannerVoos(), `froc-${slug}`)}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              data-testid="skyscanner-destino"
+              className="p-3 rounded-xl border border-[#111111]/15 hover:border-[#111111] bg-white transition-colors"
+            >
+              <div className="text-sm font-bold text-[#111111] inline-flex items-center gap-1">
+                Skyscanner <ExternalLink className="w-3 h-3" />
+              </div>
+              <div className="text-[11px] text-[#111111]/70 mt-0.5">Compare voos de todas as companhias para {cidade}.</div>
+            </a>
             {voosNacionais.map((p) => (
               <a
                 key={p.id}
@@ -119,7 +131,6 @@ export const ParceirosViagem: React.FC<Props> = ({ slug, cidade, bookingInicial 
             ))}
           </div>
         </div>
-      ) : null}
 
       {onibus.length > 0 ? (
         <div data-testid="onibus-links">

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AVISO_AFILIADO, linkAwin, parceirosAwin } from '../lib/afiliados.ts';
+import { AVISO_AFILIADO, linkAwin, linkSkyscanner, parceirosAwin, urlSkyscannerVoos } from '../lib/afiliados.ts';
 import { BellRing, Moon, Plane, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { CampoAeroporto } from './CampoAeroporto.tsx';
@@ -517,6 +517,22 @@ export const TravelAndConciergeSection: React.FC = () => {
           <div className="mt-4 rounded-2xl border-2 border-[#111111]/15 bg-white p-6" data-nosnippet="" data-testid="viagens-aereas">
             <div className="text-sm font-extrabold text-[#111111]">✈️ Companhias aéreas parceiras</div>
             <p className="text-xs text-[#111111]/70 mt-1">{AVISO_AFILIADO}</p>
+            <a
+              href={linkSkyscanner(urlSkyscannerVoos(originIata, destIata), 'froc-viagens-voos')}
+              target="_blank"
+              rel="sponsored noopener noreferrer"
+              data-testid="skyscanner-trecho"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border-2 border-[#0062E3] bg-[#F2F7FF] hover:bg-[#E6F0FF] transition-colors"
+            >
+              <div>
+                <div className="text-sm font-bold text-[#111111]">
+                  Comparar {originIata} → {destIata} no Skyscanner ↗
+                </div>
+                <div className="text-[11px] text-[#111111]/70 mt-0.5">
+                  Compara as companhias aéreas e agências de uma vez (LATAM, GOL, Azul e outras).
+                </div>
+              </div>
+            </a>
             <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
               {parceirosAwin('aereo').map((p) => (
                 <a
