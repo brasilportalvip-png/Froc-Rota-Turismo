@@ -1,4 +1,5 @@
 import { DESTINOS_BRASIL, detectDestinos } from './_lib/brasil-destinos.js';
+import { ehParceiroReal } from './_lib/parceiro-real.js';
 import { fotoDoDestino, fotosDoCarrossel, fotosDosDestinos, TODOS_OS_SLUGS, trocarPorFotosReais } from './_lib/fotos.js';
 import { adminDb } from './_lib/firebase-admin.js';
 import { buildIntentSuggestion } from './_lib/intent.js';
@@ -223,11 +224,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const brutos = listingsSnap.docs.map((d) => d.data() as ListingDoc);
       const mIds = [...new Set(brutos.map((l) => l.merchantId))];
       const lances = new Map<number, number>();
+      const reais = new Set<number>();
       if (mIds.length) {
         const ms = await adminDb.getAll(...mIds.map((id) => adminDb.collection('merchants').doc(String(id))));
-        for (const m of ms) if (m.exists) lances.set(Number(m.id), lanceComissaoBps((m.data() as { commissionBidBps?: number }).commissionBidBps));
+        for (const m of ms) {
+          if (!m.exists) continue;
+          lances.set(Number(m.id), lanceComissaoBps((m.data() as { commissionBidBps?: number }).commissionBidBps));
+          if (ehParceiroReal(m.data() as { userUid?: string })) reais.add(Number(m.id));
+        }
       }
-      const destListings = brutos.sort((a, b) =>
+      // Só parceiros reais (com conta no site), igual à lista geral de ofertas.
+      const destListings = brutos.filter((l) => reais.has(Number(l.merchantId))).sort((a, b) =>
         ordemDoLeilao(
           { ...a, bidBps: lances.get(a.merchantId) ?? 0 },
           { ...b, bidBps: lances.get(b.merchantId) ?? 0 }

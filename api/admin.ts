@@ -33,6 +33,7 @@ import { SELECTABLE_POPUP_CATEGORIES } from './_lib/popups.js';
 import { getSecurityPostureSnapshot } from './_lib/security.js';
 import { cancelCardSubscription } from './_lib/mp-marketplace.js';
 import { recalcularNotas } from './_lib/notas.js';
+import { ehParceiroReal } from './_lib/parceiro-real.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus } from './_lib/travel.js';
 
@@ -93,6 +94,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       ]);
 
       allUsers.sort(byCreatedDesc);
+      // Empresas de exemplo (sem dono) e os anúncios delas não entram no painel nem nas contas.
+      const idsExemplo = new Set(allMerchants.filter((m) => !ehParceiroReal(m)).map((m) => Number(m.id)));
+      allMerchants.splice(0, allMerchants.length, ...allMerchants.filter((m) => ehParceiroReal(m)));
+      allListings.splice(0, allListings.length, ...allListings.filter((l) => !idsExemplo.has(Number(l.merchantId))));
       allMerchants.sort(byCreatedDesc);
       allPlans.sort((a, b) => Number(a.monthlyPriceCents || 0) - Number(b.monthlyPriceCents || 0));
       allDestinations.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
@@ -176,9 +181,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         getAllDocs<Record<string, unknown>>('merchants'),
         getAllDocs<Record<string, unknown>>('listings'),
       ]);
-      merchants.sort(byCreatedDesc);
-      listings.sort(byCreatedDesc);
-      sendJson(res, 200, { merchants, listings });
+      const reais = merchants.filter((m) => ehParceiroReal(m));
+      const idsReais = new Set(reais.map((m) => Number(m.id)));
+      const anuncios = listings.filter((l) => idsReais.has(Number(l.merchantId)));
+      reais.sort(byCreatedDesc);
+      anuncios.sort(byCreatedDesc);
+      sendJson(res, 200, { merchants: reais, listings: anuncios });
     } catch {
       sendJson(res, 500, { error: 'Erro ao carregar parceiros.' });
     }
@@ -211,6 +219,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 404, { error: 'Fornecedor não encontrado.' });
         return;
       }
+      if (!ehParceiroReal(mSnap.data())) {
+        sendJson(res, 409, {
+          error: 'Esta é uma empresa de exemplo criada na montagem do site (sem dono e com dados inventados). Ela não pode ser aprovada.',
+          code: 'DEMO_MERCHANT',
+        });
+        return;
+      }
       await mRef.update({
         verificationStatus: body.status,
         verificationReason: typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 300) : null,
@@ -218,19 +233,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         verifiedAt: new Date().toISOString(),
       });
       // Anúncios entram/saem do ar conforme verificação + plano + Mercado Pago.
-      const visibility = await refreshMerchantListingsVisibility(merchantId);
-      if (body.status === 'verified' && !mSnap.data()?.userUid) {
-        // Parceiro de exemplo (sem conta): mantém a regra antiga de liberar os pendentes.
-        const pendingListings = await adminDb
-          .collection('listings')
-          .where('merchantId', '==', merchantId)
-          .where('status', '==', 'pending')
-          .get();
-        const batch = adminDb.batch();
-        for (const docSnap of pendingListings.docs) batch.update(docSnap.ref, { status: 'active' });
-        if (!pendingListings.empty) await batch.commit();
-      }
-      void visibility;
+      await refreshMerchantListingsVisibility(merchantId);
 
       await recordAuditLog({
         actorUserId: ctx.dbUser.id,
