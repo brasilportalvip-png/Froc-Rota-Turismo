@@ -7,6 +7,7 @@ import { dispatchAgentTask, ensure200AgentsSeeded } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { requireAdminContext } from './_lib/auth.js';
 import { createUniqueEditorialPost, runDailyFivePostsBatch } from './_lib/editorial.js';
+import { lerConfigJornal, salvarConfigJornal } from './_lib/config-jornal.js';
 import { getAllDocs, nextSeqId } from './_lib/firestore-helpers.js';
 import {
   getGeminiResilienceSnapshot,
@@ -127,6 +128,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           bookingsCount: allBookings.length,
           confirmedBookingsCount: confirmedBookings.length,
           cancelledBookingsCount: cancelledBookings.length,
+          // Pedem ação da equipe financeira
+          refundRequestedCount: allBookings.filter((b) => b.status === 'refund_requested').length,
+          disputedCount: allBookings.filter((b) => b.status === 'disputed').length,
           gmvCents,
           commissionRevenueCents,
           editorialPostsCount: allPosts.length,
@@ -138,7 +142,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         plans: allPlans,
         destinations: allDestinations,
         listings: allListings,
-        bookings: allBookings.slice(0, 50),
+        // Pendências (reembolso/contestação) sempre aparecem, mesmo que sejam antigas.
+        bookings: [
+          ...allBookings.filter((b) => b.status === 'refund_requested' || b.status === 'disputed'),
+          ...allBookings.filter((b) => b.status !== 'refund_requested' && b.status !== 'disputed').slice(0, 80),
+        ],
         conciergeRequests: allConcierge,
         reports: allReports,
         auditLogs: recentAudit.slice(0, 40),
@@ -762,11 +770,38 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const ctx = await requireAdminContext(req, res, 'editorial');
     if (!ctx) return;
     try {
-      const posts = await getAllDocs<Record<string, unknown>>('posts');
+      const [posts, jornal] = await Promise.all([getAllDocs<Record<string, unknown>>('posts'), lerConfigJornal()]);
       posts.sort(byCreatedDesc);
-      sendJson(res, 200, { posts: posts.slice(0, 60) });
+      sendJson(res, 200, { posts: posts.slice(0, 60), jornal });
     } catch {
       sendJson(res, 500, { error: 'Erro ao carregar fila editorial.' });
+    }
+    return;
+  }
+
+  // PATCH /api/admin/posts/settings — liga/desliga os posts diários automáticos
+  if (req.method === 'PATCH' && route === '/admin/posts/settings') {
+    const ctx = await requireAdminContext(req, res, 'editorial');
+    if (!ctx) return;
+    try {
+      const body = await parseJsonBody<{ postsDiariosAtivos?: unknown }>(req);
+      if (typeof body.postsDiariosAtivos !== 'boolean') {
+        sendJson(res, 400, { error: 'Informe se os posts diários ficam ligados ou desligados.' });
+        return;
+      }
+      const jornal = await salvarConfigJornal(body.postsDiariosAtivos, ctx.dbUser.email);
+      await recordAuditLog({
+        actorUserId: ctx.dbUser.id,
+        actorEmail: ctx.dbUser.email,
+        action: body.postsDiariosAtivos ? 'EDITORIAL_DAILY_POSTS_ENABLED' : 'EDITORIAL_DAILY_POSTS_DISABLED',
+        entityType: 'site_settings',
+        entityId: 'jornal',
+        details: { postsDiariosAtivos: body.postsDiariosAtivos },
+      });
+      sendJson(res, 200, { jornal });
+    } catch (error) {
+      console.error('PATCH /api/admin/posts/settings error:', error);
+      sendJson(res, 500, { error: 'Erro ao salvar a configuração do jornal.' });
     }
     return;
   }
@@ -774,6 +809,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method === 'POST' && route === '/admin/posts/run-daily') {
     const ctx = await requireAdminContext(req, res, 'editorial');
     if (!ctx) return;
+    if (!(await lerConfigJornal()).postsDiariosAtivos) {
+      sendJson(res, 409, { error: 'Os posts diários estão desligados. Ligue a chave do jornal para gerar matérias.', code: 'DAILY_POSTS_DISABLED' });
+      return;
+    }
     try {
       const body = await parseJsonBody<{ publishDate?: string }>(req);
       const result = await runDailyFivePostsBatch(body.publishDate);

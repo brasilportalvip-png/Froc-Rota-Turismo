@@ -14,7 +14,7 @@ export const OWNER_RULES = [
   'Parceiro só anuncia depois da verificação feita pela IA (documento CPF/CNPJ válido, CPF igual ao do responsável verificado, cadastro coerente).',
   'Anúncio só fica no ar com parceiro verificado + plano pago em dia + conta Mercado Pago conectada.',
   'Três painéis: Admin (dono e sub-admins), Usuário/Turista (Minha Conta) e Anunciante (Portal do Parceiro).',
-  'O jornal diário (5 matérias originais) é publicado automaticamente todo dia.',
+  'O jornal publica matérias originais de viagem; a geração automática diária pode ser ligada ou desligada pela equipe.',
   'Agentes nunca executam pagamento, reembolso, cancelamento ou mudança de repasse sem aprovação humana.',
 ];
 

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { lerConfigJornal } from './config-jornal.js';
 import { Type } from '@google/genai';
 import { adminDb } from './firebase-admin.js';
 import { nextSeqId } from './firestore-helpers.js';
@@ -183,6 +184,10 @@ export async function createUniqueEditorialPost(params: {
 
 export async function runDailyFivePostsBatch(targetDate?: string) {
   const today = targetDate ?? new Date().toISOString().slice(0, 10);
+  // Chave do Painel Admin: jornal desligado não gera nenhuma matéria automática.
+  if (!(await lerConfigJornal()).postsDiariosAtivos) {
+    return { created: [], existingCount: 0, date: today, skipped: 'Posts diários desligados no Painel Admin.', desligado: true as const };
+  }
   const existingTodaySnap = await adminDb
     .collection('posts')
     .where('publishDate', '==', today)

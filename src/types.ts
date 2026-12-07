@@ -151,7 +151,7 @@ export interface Booking {
   paymentMethod: string;
   paymentProvider: string;
   paymentRef?: string | null;
-  status: 'pending_payment' | 'confirmed' | 'cancelled' | 'refunded';
+  status: 'pending_payment' | 'confirmed' | 'cancelled' | 'refunded' | 'expired' | 'refund_requested' | 'disputed' | 'completed';
   guestNotes?: string | null;
   createdAt: string;
 }
