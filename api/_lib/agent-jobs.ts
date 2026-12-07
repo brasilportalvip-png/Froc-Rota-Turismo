@@ -321,6 +321,36 @@ export async function dailyReportsJob() {
   return { numbers, summary };
 }
 
+/** Prazo para fotos de identidade de quem começou e não concluiu a verificação (LGPD: só o necessário). */
+export const PRAZO_FOTOS_ABANDONADAS_MS = 7 * 86400000;
+
+/** Decide se a foto de identidade pode ser apagada: velha e sem análise em andamento. */
+export function fotoIdentidadeAbandonada(params: { createdAt?: string; statusVerificacao?: string | null; agora?: number }): boolean {
+  const criada = Date.parse(String(params.createdAt || ''));
+  if (!Number.isFinite(criada)) return true;
+  if (params.statusVerificacao === 'manual_review' || params.statusVerificacao === 'pending') return false;
+  return (params.agora ?? Date.now()) - criada > PRAZO_FOTOS_ABANDONADAS_MS;
+}
+
+/** Apaga documento e selfie de quem enviou as fotos e desistiu (não concluiu em 7 dias). */
+export async function limparFotosIdentidadeAbandonadas(): Promise<number> {
+  const snap = await adminDb.collection('kyc_images').get();
+  let apagadas = 0;
+  for (const d of snap.docs) {
+    const img = d.data() as { uid?: string; kind?: string; createdAt?: string };
+    if (!img.uid) continue;
+    const check = await adminDb.collection('identity_checks').doc(img.uid).get();
+    const status = check.exists ? String(check.data()?.status || '') : null;
+    if (!fotoIdentidadeAbandonada({ createdAt: img.createdAt, statusVerificacao: status })) continue;
+    await d.ref.delete();
+    if (check.exists) {
+      await check.ref.set({ [img.kind === 'selfie' ? 'hasSelfieImage' : 'hasDocumentImage']: false }, { merge: true });
+    }
+    apagadas += 1;
+  }
+  return apagadas;
+}
+
 /** Rotina diária dos agentes (o jornal tem cron próprio). Cada parte falha sozinha sem derrubar as outras. */
 export async function runDailyAgentRoutine() {
   const out: Record<string, unknown> = {};
@@ -334,5 +364,6 @@ export async function runDailyAgentRoutine() {
   };
   await step('planos', dailyPlanAndListingsJob);
   await step('relatorios', async () => (await dailyReportsJob()).summary);
+  await step('fotosIdentidadeApagadas', limparFotosIdentidadeAbandonadas);
   return out;
 }

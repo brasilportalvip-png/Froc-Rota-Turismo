@@ -335,9 +335,9 @@ export const IdentityVerification: React.FC<Props> = ({ purpose = 'para reservar
       >
         {submitting ? 'A IA está conferindo...' : 'Enviar para verificação'}
       </button>
-      <p className="text-[10px] text-[#111111]/60 leading-relaxed">
+      <p className="text-[11px] text-[#111111]/60 leading-relaxed">
         Seus dados ficam protegidos (LGPD): o CPF é guardado mascarado e as fotos só são vistas pela análise
-        anti-fraude.
+        anti-fraude. As fotos são apagadas assim que a análise termina, ou em 7 dias se você não concluir o envio.
       </p>
     </form>
   );
