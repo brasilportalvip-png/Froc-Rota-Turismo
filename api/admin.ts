@@ -713,6 +713,56 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // PATCH /api/admin/listings/:id/status — a equipe tira do ar (ou libera) um anúncio denunciado
+  const adminListingMatch = route.match(/^\/admin\/listings\/(\d+)\/status$/);
+  if (req.method === 'PATCH' && adminListingMatch) {
+    const ctx = await requireAdminContext(req, res, 'merchants');
+    if (!ctx) return;
+    try {
+      const ref = adminDb.collection('listings').doc(adminListingMatch[1]);
+      const snap = await ref.get();
+      if (!snap.exists) {
+        sendJson(res, 404, { error: 'Anúncio não encontrado.' });
+        return;
+      }
+      const body = await parseJsonBody<{ acao?: string; motivo?: string }>(req);
+      const motivo = String(body.motivo || '').trim().slice(0, 200);
+      const l = snap.data() as { merchantId: number; status?: string };
+      if (body.acao === 'retirar') {
+        await ref.set(
+          {
+            status: l.status === 'archived' ? 'archived' : 'pending',
+            flaggedBy: 'admin',
+            pendingReason: `Retirado pela equipe Froc Rota${motivo ? `: ${motivo}` : ''}. Fale com o atendimento.`,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+      } else if (body.acao === 'liberar') {
+        await ref.set({ flaggedBy: null, pendingReason: null, updatedAt: new Date().toISOString() }, { merge: true });
+        // Volta ao ar só se o parceiro estiver em dia (verificado, plano pago e Mercado Pago).
+        await refreshMerchantListingsVisibility(Number(l.merchantId));
+      } else {
+        sendJson(res, 400, { error: 'Ação inválida.' });
+        return;
+      }
+      await recordAuditLog({
+        actorUserId: ctx.dbUser.id,
+        actorEmail: ctx.dbUser.email,
+        action: body.acao === 'retirar' ? 'ADMIN_LISTING_TAKEN_DOWN' : 'ADMIN_LISTING_RELEASED',
+        entityType: 'listing',
+        entityId: adminListingMatch[1],
+        details: { motivo },
+      });
+      const fresh = (await ref.get()).data();
+      sendJson(res, 200, { listing: fresh });
+    } catch (error) {
+      console.error('Admin listing status error:', error);
+      sendJson(res, 500, { error: 'Erro ao alterar o anúncio.' });
+    }
+    return;
+  }
+
   // PATCH /api/admin/reports/:id
   const reportMatch = route.match(/^\/admin\/reports\/(\d+)$/);
   if (req.method === 'PATCH' && reportMatch) {

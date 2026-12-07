@@ -86,6 +86,8 @@ export async function agentReviewListing(listingId: number) {
       const snap = await ref.get();
       if (!snap.exists) return 'Anúncio inexistente.';
       const l = snap.data() as Record<string, unknown>;
+      // Anúncio retirado pela equipe (denúncia): fica como está até a equipe liberar.
+      if (l.flaggedBy === 'admin') return `Anúncio #${listingId} retido pela equipe: sem revisão automática.`;
       if (resolveGeminiKeySlots().length === 0) return 'IA indisponível: anúncio segue a regra normal.';
       const { data } = await generateResilientJson<{ aprovado: boolean; problemas: string[] }>({
         contents: JSON.stringify({

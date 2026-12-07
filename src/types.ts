@@ -88,6 +88,9 @@ export interface Listing {
   priceCents: number;
   promoPriceCents?: number | null;
   promoLabel?: string | null;
+  /** Por que o anúncio não está no ar (ex.: falta plano, retido pela equipe). */
+  pendingReason?: string | null;
+  flaggedBy?: string | null;
   currency: string;
   capacity: number;
   durationOrCheckin: string;

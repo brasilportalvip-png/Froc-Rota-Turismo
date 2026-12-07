@@ -801,7 +801,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           ? 'paused'
           : body.status === 'active'
           ? merchantBlockers(merchant as MerchantLike).length === 0 &&
-            (existing as ListingDoc & { flaggedBy?: string }).flaggedBy !== 'ia'
+            !['ia', 'admin'].includes(String((existing as ListingDoc & { flaggedBy?: string }).flaggedBy))
             ? 'active'
             : 'pending'
           : existing.status;

@@ -835,6 +835,11 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                             </strong>
                             {l.promoLabel ? ` · Promoção: ${l.promoLabel}` : ''}
                           </div>
+                          {l.status !== 'active' && l.status !== 'archived' && l.pendingReason ? (
+                            <div className="text-[11px] text-[#92400E] mt-0.5" data-testid="motivo-fora-do-ar">
+                              {l.pendingReason}
+                            </div>
+                          ) : null}
                           <div className="font-semibold text-[#111111] mt-0.5">{l.title}</div>
                           <div className="text-xs font-mono-tabular text-[#111111] mt-1">
                             {formatMoney(l.priceCents, currency)}
