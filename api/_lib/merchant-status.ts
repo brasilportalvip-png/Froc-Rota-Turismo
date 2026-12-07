@@ -74,7 +74,9 @@ export async function refreshMerchantListingsVisibility(merchantId: number): Pro
   for (const d of listings.docs) {
     const status = String(d.data().status);
     // Anúncio segurado pela IA (conteúdo) só volta depois da revisão — não pelo pagamento.
-    if ((d.data() as { flaggedBy?: string }).flaggedBy === 'ia') continue;
+    // Retido pela equipe (denúncia) também só volta quando a equipe liberar.
+    const retidoPor = (d.data() as { flaggedBy?: string }).flaggedBy;
+    if (retidoPor === 'ia' || retidoPor === 'admin') continue;
     if (blockers.length === 0 && status === 'pending') {
       if (maxNoAr && noAr >= maxNoAr) {
         batch.update(d.ref, { pendingReason: `Limite do plano: ${maxNoAr} anúncio(s) no ar. Pause outro ou mude de plano.` });

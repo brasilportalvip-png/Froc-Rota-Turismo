@@ -20,6 +20,7 @@ import {
   ConciergeRequest,
   EditorialPost,
   FinancialLedgerEntry,
+  Listing,
   Merchant,
   MerchantPlan,
   MerchantSubscriptionRow,
@@ -49,8 +50,9 @@ interface AdminOverview {
   merchants: Merchant[];
   plans: MerchantPlan[];
   bookings: Booking[];
+  listings?: Listing[];
   conciergeRequests: ConciergeRequest[];
-  reports: Array<{ id: number; targetType: string; targetId: number; reason: string; status: string }>;
+  reports: Array<{ id: number; targetType: string; targetId: number; reason: string; status: string; createdAt?: string }>;
   auditLogs: Array<{ id: number; actorEmail: string | null; action: string; entityType: string; entityId: string; createdAt: string }>;
 }
 
@@ -199,7 +201,7 @@ export const AdminMasterPanel: React.FC<{
   };
 
   const [tab, setTab] = useState<
-    'merchants' | 'trust' | 'radar' | 'finance' | 'bookings' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
+    'merchants' | 'trust' | 'radar' | 'finance' | 'bookings' | 'denuncias' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
   >(getDefaultAllowedTab);
   const [filtroReservas, setFiltroReservas] = useState<'pendencias' | 'todas'>('pendencias');
 
@@ -447,6 +449,32 @@ export const AdminMasterPanel: React.FC<{
     }
   };
 
+  const handleReport = async (id: number, status: 'resolved' | 'dismissed') => {
+    try {
+      await apiFetch(`/api/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      notify(status === 'resolved' ? 'Denúncia marcada como resolvida.' : 'Denúncia descartada.', 'success');
+      await loadAllAdmin();
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Erro ao atualizar a denúncia.', 'error');
+    }
+  };
+
+  const handleListingHold = async (listingId: number, acao: 'retirar' | 'liberar') => {
+    let motivo = '';
+    if (acao === 'retirar') {
+      const r = window.prompt('Motivo para tirar o anúncio do ar (o anunciante verá este texto):', 'Denúncia em análise');
+      if (r === null) return;
+      motivo = r;
+    }
+    try {
+      await apiFetch(`/api/admin/listings/${listingId}/status`, { method: 'PATCH', body: JSON.stringify({ acao, motivo }) });
+      notify(acao === 'retirar' ? 'Anúncio retirado do ar.' : 'Anúncio liberado (volta ao ar se o parceiro estiver em dia).', 'success');
+      await loadAllAdmin();
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Erro ao alterar o anúncio.', 'error');
+    }
+  };
+
   const handleToggleJornal = async () => {
     if (!jornal || salvandoJornal) return;
     const ligar = !jornal.postsDiariosAtivos;
@@ -676,6 +704,14 @@ export const AdminMasterPanel: React.FC<{
                 { id: 'editorial', label: `📰 Jornal${jornal?.postsDiariosAtivos === false ? ' · OFF' : ''} (${posts.length})`, show: hasAdminPermission('editorial') },
                 { id: 'popups', label: `📣 Pop-ups (${popups.length})`, show: hasAdminPermission('editorial') },
                 { id: 'concierge', label: `Concierge (${data.conciergeRequests.length})`, show: hasAdminPermission('overview') },
+                {
+                  id: 'denuncias',
+                  label: `🚩 Denúncias${(() => {
+                    const abertas = (data.reports || []).filter((r) => r.status === 'open').length;
+                    return abertas > 0 ? ` · ${abertas} aberta(s)` : '';
+                  })()}`,
+                  show: hasAdminPermission('overview'),
+                },
                 { id: 'subadmins', label: 'Sub-Admins RBAC', show: dbUser?.role === 'admin' },
                 { id: 'integrations', label: 'Integrações', show: hasAdminPermission('integrations') },
                 { id: 'audit', label: '🔐 Auditoria & Segurança', show: hasAdminPermission('security') },
@@ -1130,6 +1166,73 @@ export const AdminMasterPanel: React.FC<{
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {tab === 'denuncias' && (
+              <div className="space-y-3" data-testid="admin-denuncias">
+                <div>
+                  <h4 className="text-sm font-bold text-[#111111]">Denúncias de clientes</h4>
+                  <p className="text-xs text-[#111111]/70">
+                    Anúncios, avaliações e perfis denunciados pelos clientes. Retirar do ar esconde o anúncio na hora; ele só volta quando você liberar.
+                  </p>
+                </div>
+                {(data.reports || []).length === 0 ? (
+                  <div className="p-6 rounded-xl border border-[#111111]/15 bg-white text-sm text-[#111111]/70">Nenhuma denúncia recebida. ✅</div>
+                ) : null}
+                {[...(data.reports || [])]
+                  .sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open') || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+                  .map((r) => {
+                    const anuncio = r.targetType === 'listing' ? (data.listings || []).find((l) => l.id === r.targetId) : undefined;
+                    const TIPO: Record<string, string> = { listing: 'Anúncio', review: 'Avaliação', merchant: 'Anunciante', message: 'Mensagem', user: 'Usuário', post: 'Matéria', other: 'Outro' };
+                    const SIT: Record<string, string> = { open: 'Aberta', resolved: 'Resolvida', dismissed: 'Descartada' };
+                    return (
+                      <div
+                        key={r.id}
+                        className={`p-4 rounded-xl border text-xs flex flex-wrap items-start justify-between gap-3 ${
+                          r.status === 'open' ? 'border-[#D92D20] bg-[#FFF5F5]' : 'border-[#111111]/15 bg-white'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#111111]">
+                            {TIPO[r.targetType] || r.targetType} #{r.targetId}
+                            {anuncio ? ` · ${anuncio.title}` : ''} · <span className="font-semibold">{SIT[r.status] || r.status}</span>
+                          </div>
+                          <div className="text-[#111111]/80 mt-1 whitespace-pre-wrap break-words">“{r.reason}”</div>
+                          {r.createdAt ? <div className="text-[11px] text-[#111111]/55 mt-1">{new Date(r.createdAt).toLocaleString('pt-BR')}</div> : null}
+                          {anuncio ? (
+                            <div className="text-[11px] text-[#111111]/70 mt-1">
+                              Situação do anúncio: <strong>{anuncio.status === 'active' ? 'no ar' : anuncio.status}</strong>
+                              {anuncio.flaggedBy === 'admin' ? ' · retido pela equipe' : ''}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {anuncio && hasAdminPermission('merchants') ? (
+                            anuncio.flaggedBy === 'admin' ? (
+                              <button type="button" onClick={() => handleListingHold(anuncio.id, 'liberar')} className="px-3 py-1.5 rounded-lg border border-[#111111] bg-white font-bold">
+                                Liberar anúncio
+                              </button>
+                            ) : (
+                              <button type="button" onClick={() => handleListingHold(anuncio.id, 'retirar')} className="px-3 py-1.5 rounded-lg bg-[#D92D20] text-white font-bold">
+                                Tirar anúncio do ar
+                              </button>
+                            )
+                          ) : null}
+                          {r.status === 'open' ? (
+                            <>
+                              <button type="button" onClick={() => handleReport(r.id, 'resolved')} className="px-3 py-1.5 rounded-lg bg-[#111111] text-white font-bold">
+                                Marcar resolvida
+                              </button>
+                              <button type="button" onClick={() => handleReport(r.id, 'dismissed')} className="px-3 py-1.5 rounded-lg border border-[#111111]/30 bg-white font-bold">
+                                Descartar
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
 
