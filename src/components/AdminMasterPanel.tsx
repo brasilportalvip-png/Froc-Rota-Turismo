@@ -703,6 +703,11 @@ export const AdminMasterPanel: React.FC<{
                   <h3 className="text-sm font-semibold text-[#111111]">
                     Anunciantes, Fornecedores &amp; Cadastur
                   </h3>
+                  {data.merchants.length === 0 ? (
+                    <div className="p-6 rounded-xl border border-[#111111]/15 bg-white text-sm text-[#111111]/70" data-testid="sem-anunciantes">
+                      Nenhum anunciante cadastrado ainda. Quando uma empresa criar a conta pelo “Cadastrar Empresa Parceira”, ela aparece aqui para você aprovar.
+                    </div>
+                  ) : null}
                   {data.merchants.map((m) => (
                     <div
                       key={m.id}
@@ -714,7 +719,12 @@ export const AdminMasterPanel: React.FC<{
                         </div>
                         <div className="text-[#111111]/70 mt-0.5">
                           Doc: {m.documentNumber} · Cadastur: {m.cadasturNumber || 'N/I'} ·
-                          Status: <strong>{m.verificationStatus}</strong>
+                          Situação:{' '}
+                          <strong>
+                            {({ verified: 'Verificado', pending: 'Aguardando análise', manual_review: 'Em análise manual', rejected: 'Rejeitado' } as Record<string, string>)[
+                              String(m.verificationStatus)
+                            ] || m.verificationStatus}
+                          </strong>
                           {m.verificationReason ? <> · {m.verificationReason}</> : null}
                         </div>
                       </div>
