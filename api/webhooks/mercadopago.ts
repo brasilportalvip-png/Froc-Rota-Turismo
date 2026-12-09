@@ -1,4 +1,5 @@
 import { adminDb } from '../_lib/firebase-admin.js';
+import { gravarComissaoNaTransacao, lerComissaoNaTransacao, type Db as IndicacaoDb, type Tx as IndicacaoTx } from '../_lib/indicacao.js';
 import { recordAuditLog } from '../_lib/audit.js';
 import { nextSeqId } from '../_lib/firestore-helpers.js';
 import {
@@ -313,6 +314,8 @@ export async function creditSubscriptionCharge(params: {
     }
     const merchantRef = adminDb.collection('merchants').doc(String(sub.merchantId));
     const merchantSnap = await tx.get(merchantRef);
+    // Indique e Ganhe: lida antes de qualquer gravação (regra do Firestore).
+    const indicacaoLida = await lerComissaoNaTransacao(adminDb as unknown as IndicacaoDb, tx as unknown as IndicacaoTx, sub.merchantId);
     const merchantExp = merchantSnap.exists ? (merchantSnap.data()?.planExpiresAt as string | null | undefined) : null;
     // Soma a partir do que vencer por último: a própria assinatura ou o plano atual do parceiro (troca de plano não perde dias).
     const base = [sub.expiresAt, merchantExp]
@@ -333,6 +336,12 @@ export async function creditSubscriptionCharge(params: {
       { merge: true }
     );
     tx.set(merchantRef, { planId: sub.planId, planExpiresAt: expiresAt, planStatus: 'active' }, { merge: true });
+    // Primeira mensalidade paga: quem indicou ganha a comissão (uma única vez; as próximas não contam).
+    const indicacao = gravarComissaoNaTransacao(tx as unknown as IndicacaoTx, indicacaoLida, {
+      paidCents,
+      mpPaymentId: params.mpPaymentId,
+      agoraIso: nowIso,
+    });
     tx.set(eventRef, {
       provider: 'mercadopago',
       kind: 'subscription_charge',
@@ -340,7 +349,7 @@ export async function creditSubscriptionCharge(params: {
       amountCents: paidCents,
       createdAt: nowIso,
     });
-    return { ok: true as const, sub, expiresAt };
+    return { ok: true as const, sub, expiresAt, indicacao };
   });
 
   if (!result.ok) {
@@ -392,6 +401,14 @@ export async function creditSubscriptionCharge(params: {
       estimatedMarginCents: paidCents - Math.round((paidCents * 999) / 10000),
     },
   });
+  if (result.indicacao) {
+    await recordAuditLog({
+      action: 'AFFILIATE_COMMISSION_EARNED',
+      entityType: 'affiliate_commission',
+      entityId: String(result.sub.merchantId),
+      details: { comissaoCents: result.indicacao.comissaoCents, baseCents: paidCents, liberaEm: result.indicacao.liberaEm },
+    });
+  }
   await recordAuditLog({
     action: 'SUBSCRIPTION_CHARGE_CONFIRMED_WEBHOOK',
     entityType: 'merchant_subscription',

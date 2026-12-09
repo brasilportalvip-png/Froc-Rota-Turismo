@@ -34,6 +34,14 @@ import { getSecurityPostureSnapshot } from './_lib/security.js';
 import { cancelCardSubscription } from './_lib/mp-marketplace.js';
 import { recalcularNotas } from './_lib/notas.js';
 import { ehParceiroReal } from './_lib/parceiro-real.js';
+import {
+  cancelarComissao,
+  listarParaAdmin,
+  marcarComissaoPaga,
+  salvarConfigIndicacao,
+  statusPagamentoMercadoPago,
+  type Db as IndicacaoDb,
+} from './_lib/indicacao.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus } from './_lib/travel.js';
 
@@ -827,6 +835,84 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       sendJson(res, 500, { error: 'Erro ao carregar integrações.' });
     }
     return;
+  }
+
+  // ========================
+  // INDIQUE E GANHE (anunciantes): lista, chave liga/desliga, percentual, pagar e cancelar comissão
+  // ========================
+  if (req.method === 'GET' && route === '/admin/indicacoes') {
+    const ctx = await requireAdminContext(req, res, 'finance');
+    if (!ctx) return;
+    try {
+      sendJson(res, 200, await listarParaAdmin(adminDb as unknown as IndicacaoDb, statusPagamentoMercadoPago));
+    } catch (error) {
+      console.error('GET /api/admin/indicacoes error:', error);
+      sendJson(res, 500, { error: 'Erro ao carregar as indicações.' });
+    }
+    return;
+  }
+
+  if (req.method === 'PATCH' && route === '/admin/indicacoes/config') {
+    const ctx = await requireAdminContext(req, res, 'finance');
+    if (!ctx) return;
+    try {
+      const body = await parseJsonBody<{ ativo?: unknown; percentual?: unknown }>(req);
+      if (body.ativo !== undefined && typeof body.ativo !== 'boolean') {
+        sendJson(res, 400, { error: 'Informe se o programa fica ligado ou desligado.' });
+        return;
+      }
+      if (body.percentual !== undefined && !Number.isFinite(Number(body.percentual))) {
+        sendJson(res, 400, { error: 'Percentual inválido.' });
+        return;
+      }
+      const config = await salvarConfigIndicacao(adminDb as unknown as IndicacaoDb, body, ctx.dbUser.email);
+      await recordAuditLog({
+        actorUserId: ctx.dbUser.id,
+        actorEmail: ctx.dbUser.email,
+        action: 'AFFILIATE_PROGRAM_UPDATED',
+        entityType: 'site_settings',
+        entityId: 'indicacao',
+        details: { ativo: config.ativo, percentual: config.percentual },
+      });
+      sendJson(res, 200, { config });
+    } catch (error) {
+      console.error('PATCH /api/admin/indicacoes/config error:', error);
+      sendJson(res, 500, { error: 'Erro ao salvar o programa de indicação.' });
+    }
+    return;
+  }
+
+  {
+    const m = route.match(/^\/admin\/indicacoes\/(\d{1,12})\/(pago|cancelar)$/);
+    if (req.method === 'POST' && m) {
+      const ctx = await requireAdminContext(req, res, 'finance');
+      if (!ctx) return;
+      try {
+        const body = await parseJsonBody<{ comprovante?: string; motivo?: string; alertasConferidos?: boolean }>(req);
+        const db = adminDb as unknown as IndicacaoDb;
+        const r =
+          m[2] === 'pago'
+            ? await marcarComissaoPaga(db, m[1], ctx.dbUser.email, body.comprovante, body.alertasConferidos === true)
+            : await cancelarComissao(db, m[1], ctx.dbUser.email, body.motivo);
+        if (!r.ok) {
+          sendJson(res, 409, { error: r.erro });
+          return;
+        }
+        await recordAuditLog({
+          actorUserId: ctx.dbUser.id,
+          actorEmail: ctx.dbUser.email,
+          action: m[2] === 'pago' ? 'AFFILIATE_COMMISSION_PAID' : 'AFFILIATE_COMMISSION_CANCELLED',
+          entityType: 'affiliate_commission',
+          entityId: m[1],
+          details: m[2] === 'pago' ? { comprovante: String(body.comprovante || '').slice(0, 120), alertasConferidos: body.alertasConferidos === true } : { motivo: String(body.motivo || '').slice(0, 200) },
+        });
+        sendJson(res, 200, { ok: true });
+      } catch (error) {
+        console.error('POST /api/admin/indicacoes/:id error:', error);
+        sendJson(res, 500, { error: 'Erro ao atualizar a comissão.' });
+      }
+      return;
+    }
   }
 
   // Editorial: GET/POST /api/admin/posts, POST /api/admin/posts/run-daily, PATCH /api/admin/posts/:id/status

@@ -89,6 +89,10 @@
       "destination": "/api/catalog?route=/fotos/$1"
     },
     {
+      "source": "/api/indicacao/(.*)",
+      "destination": "/api/catalog?route=/indicacao/$1"
+    },
+    {
       "source": "/api/passeios",
       "destination": "/api/catalog?route=/passeios"
     },

@@ -3,6 +3,8 @@ import { runDailyAgentRoutine } from './_lib/agent-jobs.js';
 import { runDailyFivePostsBatch } from './_lib/editorial.js';
 import { ApiRequest, ApiResponse, enforceApiSecurity, getHeader, getQuery, sendJson } from './_lib/http.js';
 import { ensureSeeded } from './_lib/seed.js';
+import { adminDb } from './_lib/firebase-admin.js';
+import { listarParaAdmin, statusPagamentoMercadoPago, type Db as IndicacaoDb } from './_lib/indicacao.js';
 import { pingIndexNow } from './_lib/seo.js';
 import { fotosDosDestinos, TODOS_OS_SLUGS } from './_lib/fotos.js';
 
@@ -41,11 +43,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     if (job === 'agentes') {
       const r = await runDailyAgentRoutine();
+      // Indique e Ganhe: comissões com 7 dias vencidos ficam "a pagar" mesmo sem ninguém abrir o painel.
+      const indicacoes = await listarParaAdmin(adminDb as unknown as IndicacaoDb, statusPagamentoMercadoPago)
+        .then((x) => x.resumo)
+        .catch((e) => {
+          console.error('cron indicacoes:', e);
+          return null;
+        });
       // Deixa as fotos reais dos 100 destinos prontas (cache de 30 dias), sem segurar a rotina mais de 25 s.
       const fotos = await fotosDosDestinos(TODOS_OS_SLUGS, 15000)
         .then((f) => Object.values(f).filter(Boolean).length)
         .catch(() => -1);
-      sendJson(res, 200, { ok: true, job, result: r, fotosProntas: fotos });
+      sendJson(res, 200, { ok: true, job, result: r, fotosProntas: fotos, indicacoes });
       return;
     }
     sendJson(res, 400, { error: 'Rotina desconhecida.' });

@@ -38,6 +38,8 @@ import {
   resolvePricingRule,
 } from './_lib/pricing.js';
 import { recalcularNotas } from './_lib/notas.js';
+import { minhasIndicacoes, salvarPix, statusPagamentoMercadoPago, type Db as IndicacaoDb } from './_lib/indicacao.js';
+import { getAppBaseUrl } from './_lib/oauth.js';
 import { ensureSeeded } from './_lib/seed.js';
 
 async function verifyAuthoritativeFlightFareCents(params: {
@@ -161,6 +163,50 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // ========================
+  // INDIQUE E GANHE (anunciantes): meu link, minhas indicações e minha chave Pix
+  // ========================
+  if (req.method === 'GET' && route === '/tourist/indicacao') {
+    try {
+      const dados = await minhasIndicacoes(
+        adminDb as unknown as IndicacaoDb,
+        { uid: user.uid, id: user.id, name: user.name },
+        getAppBaseUrl(),
+        statusPagamentoMercadoPago
+      );
+      sendJson(res, 200, dados);
+    } catch (error) {
+      console.error('GET /api/tourist/indicacao error:', error);
+      sendJson(res, 500, { error: 'Não foi possível carregar suas indicações agora.' });
+    }
+    return;
+  }
+
+  if (req.method === 'PUT' && route === '/tourist/indicacao/pix') {
+    if (!checkRateLimit(req, res, `indicacao-pix:${user.uid}`, 10, 60000)) return;
+    try {
+      const body = await parseJsonBody<{ tipo?: string; chave?: string }>(req);
+      const pix = await salvarPix(adminDb as unknown as IndicacaoDb, user.uid, body.tipo, body.chave);
+      if (!pix) {
+        sendJson(res, 400, { error: 'Chave Pix inválida para o tipo escolhido. Confira e tente de novo.' });
+        return;
+      }
+      await recordAuditLog({
+        actorUserId: user.id,
+        actorEmail: user.email,
+        action: 'AFFILIATE_PIX_UPDATED',
+        entityType: 'affiliate_profile',
+        entityId: user.uid,
+        details: { tipo: pix.tipo },
+      });
+      sendJson(res, 200, { pix });
+    } catch (error) {
+      console.error('PUT /api/tourist/indicacao/pix error:', error);
+      sendJson(res, 500, { error: 'Não foi possível salvar a chave Pix.' });
+    }
+    return;
+  }
+
   if (req.method === 'PATCH' && route === '/me') {
     try {
       const body = await parseJsonBody<{
@@ -259,6 +305,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (idx.exists && idx.data()?.uid === user.uid) await idx.ref.delete();
       }
       if (check.exists) await check.ref.delete();
+      // Indique e Ganhe: apaga a chave Pix e o link da pessoa. A marca "anunciante já indicado" (só hash) fica,
+      // para quem apaga a conta e volta não ganhar prêmio de novo.
+      const perfilIndicacao = await adminDb.collection('affiliate_profiles').doc(user.uid).get();
+      if (perfilIndicacao.exists) {
+        const cod = String(perfilIndicacao.data()?.codigo || '');
+        if (cod) await adminDb.collection('affiliate_codes').doc(cod).delete().catch(() => undefined);
+        await perfilIndicacao.ref.delete();
+      }
       await Promise.all([
         apagarOnde('favorites', 'userId', user.id),
         apagarOnde('saved_itineraries', 'userId', user.id),

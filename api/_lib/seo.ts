@@ -239,7 +239,7 @@ export function textToHtml(text: string): { html: string; subheadings: number } 
   return { html, subheadings };
 }
 
-export const LEGAL_UPDATED = '07/12/2026';
+export const LEGAL_UPDATED = '09/12/2026';
 
 /** E-mail oficial de contato (CONTACT_EMAIL na Vercel; sem ele, o e-mail do responsável). */
 export function contactLine(): string {
@@ -269,6 +269,8 @@ ${identificacaoHtml()}
 <p>Com o parceiro responsável pela sua reserva (somente o necessário para prestar o serviço), com o Mercado Pago (pagamentos), com provedores de infraestrutura e de inteligência artificial que processam dados em nosso nome (Google Cloud/Firebase, Google Gemini, Vercel) e com autoridades quando a lei exigir. Não vendemos dados pessoais. Quando você clica em um link de parceiro afiliado, é levado ao site dele, que passa a tratar seus dados pelas regras próprias de privacidade. Nossos parceiros afiliados hoje são: passeios (Viator e GetYourGuide), hospedagem (Booking.com e Hoteis.com), passagens aéreas (Skyscanner, Azul e Avianca), ônibus (Buser e DeÔnibus) e seguro viagem (Melhor Seguro). Os links levam só um código que mostra de qual página do nosso site veio o clique, sem seu nome, e-mail ou CPF.</p>
 <h2>Segurança e retenção</h2>
 <p>O CPF é guardado de forma mascarada e com código de verificação; as fotos de identidade ficam em área restrita, acessível somente à análise antifraude, e são apagadas assim que a análise termina (ou em 7 dias, se você começar e não concluir o envio). Mantemos os demais dados pelo tempo necessário às finalidades acima e aos prazos legais.</p>
+<h2>Indique e Ganhe</h2>
+<p>Se você participa do programa Indique e Ganhe, guardamos o seu código de indicação, a chave Pix que você cadastrar (para pagar a comissão) e a lista de anunciantes que entraram pelo seu link, com os valores. O anunciante convidado vê apenas o seu primeiro nome. Para evitar fraude, guardamos um código (hash) do CPF/CNPJ de cada anunciante indicado, nunca o número, para que o mesmo anunciante não gere o prêmio duas vezes. Ao excluir sua conta, sua chave Pix e seu link são apagados.</p>
 <h2>Seus direitos</h2>
 <p>Você pode pedir confirmação, acesso, correção, anonimização, portabilidade, eliminação de dados tratados com consentimento, informação sobre compartilhamento e revogar o consentimento a qualquer momento, pelo e-mail do encarregado. Respondemos em até 15 dias. Também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em <a href="https://www.gov.br/anpd" rel="noopener" target="_blank">gov.br/anpd</a>.</p>
 <h2>Excluir sua conta</h2>
@@ -297,6 +299,8 @@ ${identificacaoHtml()}
 <p>Algumas páginas mostram passeios da Viator e da GetYourGuide. Nesses casos a reserva, o pagamento, o cancelamento e o atendimento são feitos diretamente no site do parceiro, conforme as regras dele; a Froc Rota apenas indica o passeio e pode receber comissão por isso.</p>
 <h2>Anunciantes</h2>
 <p>Anunciantes assinam um plano pago com cobrança automática mensal no cartão. O anúncio só é publicado com cadastro verificado, plano em dia e conta Mercado Pago conectada. O anunciante garante que as informações, fotos e preços são verdadeiros e que tem direito de usá-los.</p>
+<h2>Indique e Ganhe (indicação de anunciantes)</h2>
+<p>Qualquer pessoa com conta pode indicar anunciantes pelo próprio link. Quem indica recebe o percentual informado no site (hoje 55%) sobre a primeira mensalidade paga pelo anunciante indicado, uma única vez por anunciante — se ele apagar o anúncio, a empresa ou a conta e se cadastrar de novo, não há novo prêmio. O valor é liberado 7 dias após o pagamento e cancelado se a cobrança for devolvida ou contestada. Para receber é preciso ter a identidade verificada e cadastrar uma chave Pix. Não vale indicar a si mesmo; fraude cancela as comissões. A Froc Rota pode alterar ou encerrar o programa, mantendo o percentual de quem já foi indicado.</p>
 <h2>Conteúdo e avaliações</h2>
 <p>Avaliações devem ser honestas e sobre experiências reais. Conteúdo ofensivo, falso, propaganda de terceiros ou com dados pessoais pode ser ocultado pela moderação.</p>
 <h2>Responsabilidade</h2>

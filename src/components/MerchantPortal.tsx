@@ -28,6 +28,8 @@ import {
 import { useApp } from '../context/AppContext.tsx';
 import { IdentityVerification } from './IdentityVerification.tsx';
 import { LeilaoComissao } from './LeilaoComissao.tsx';
+import { ConviteRecebido } from './IndiqueGanhe.tsx';
+import { codigoGuardado, esquecerCodigo } from '../lib/indicacao.ts';
 import { formatMoney } from '../i18n/translations.ts';
 import { FuturisticModalHeader, SecurityPinCard } from './DesignSystem.tsx';
 
@@ -119,6 +121,8 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
   const [stateCode, setStateCode] = useState('RJ');
   const [phone, setPhone] = useState('');
   const [bio, setBio] = useState('');
+  // Indique e Ganhe: código de quem mandou o link (vem sozinho do link; dá para digitar também).
+  const [codigoIndicacao, setCodigoIndicacao] = useState(() => codigoGuardado() ?? '');
 
   // New listing state
   const [destId, setDestId] = useState<number>(destinations[0]?.id ?? 1);
@@ -239,7 +243,10 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
       return;
     }
     try {
-      const res = await apiFetch<{ verification?: { status: string; reason: string } }>('/api/merchant/onboard', {
+      const res = await apiFetch<{
+        verification?: { status: string; reason: string };
+        indicacao?: { ok: boolean; afiliadoNome?: string } | null;
+      }>('/api/merchant/onboard', {
         method: 'POST',
         body: JSON.stringify({
           companyName,
@@ -252,8 +259,13 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
           state: stateCode,
           phone,
           bio,
+          indicacao: codigoIndicacao.trim() || undefined,
         }),
       });
+      if (res.indicacao?.ok) {
+        esquecerCodigo();
+        notify(`Indicação registrada: você chegou pelo convite de ${res.indicacao.afiliadoNome || 'um parceiro'}.`, 'info');
+      }
       const v = res.verification?.status;
       notify(
         v === 'verified'
@@ -538,6 +550,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
         />
 
         <div className="p-6 md:p-8">
+          {!merchant && <ConviteRecebido className="mb-6" />}
           {loading ? (
             <div className="py-12 text-center text-sm text-[#111111]/70">Carregando portal...</div>
           ) : portalError && !merchant ? (
@@ -681,6 +694,16 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                     className="px-3.5 py-2.5 rounded-lg border border-[#111111]/15 text-sm"
                   />
                 </div>
+                <label className="block">
+                  <span className="text-xs font-bold text-[#111111]/75">🎁 Código de quem te indicou (opcional)</span>
+                  <input
+                    value={codigoIndicacao}
+                    onChange={(e) => setCodigoIndicacao(e.target.value.toUpperCase().slice(0, 12))}
+                    placeholder="Ex.: K7PX2M"
+                    aria-label="Código de quem te indicou"
+                    className="mt-1 w-full md:w-64 px-3.5 py-2.5 rounded-lg border-2 border-[#FFD700] text-sm font-mono-tabular tracking-widest uppercase"
+                  />
+                </label>
                 <textarea
                   rows={2}
                   value={bio}

@@ -239,3 +239,130 @@
   .froc-marquee { overflow-x: auto; }
   .froc-marquee-esquerda, .froc-marquee-direita { animation: none; }
 }
+
+/* ===================== Indique e Ganhe — luz, brilho e movimento ===================== */
+@property --ig-ang {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes ig-girar { to { --ig-ang: 360deg; } }
+@keyframes ig-pulso {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.75), 0 0 22px 4px rgba(255, 20, 147, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(255, 215, 0, 0), 0 0 34px 10px rgba(57, 255, 20, 0.55); }
+}
+@keyframes ig-brilho {
+  0% { transform: translateX(-160%) skewX(-22deg); }
+  60%, 100% { transform: translateX(260%) skewX(-22deg); }
+}
+@keyframes ig-moeda {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(-140px) rotate(320deg); opacity: 0; }
+}
+@keyframes ig-cintila {
+  0%, 100% { opacity: 0.15; transform: scale(0.6) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(45deg); }
+}
+@keyframes ig-quica {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-6px) scale(1.06); }
+  60% { transform: translateY(0) scale(0.98); }
+}
+@keyframes ig-texto-ouro {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes ig-entra {
+  0% { opacity: 0; transform: translateY(26px) scale(0.92); }
+  70% { transform: translateY(-4px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Moldura com arco-íris girando em volta */
+.ig-moldura {
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.5rem;
+  padding: 3px;
+  background: conic-gradient(from var(--ig-ang), #39FF14, #FFD700, #FF1493, #8A2BE2, #00E5FF, #39FF14);
+  animation: ig-girar 4s linear infinite;
+}
+.ig-moldura::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  z-index: -1;
+  border-radius: 2rem;
+  background: inherit;
+  filter: blur(22px);
+  opacity: 0.55;
+}
+/* Fundo noturno iluminado */
+.ig-palco {
+  position: relative;
+  overflow: hidden;
+  border-radius: calc(1.5rem - 3px);
+  background:
+    radial-gradient(circle at 15% 20%, rgba(255, 215, 0, 0.35), transparent 42%),
+    radial-gradient(circle at 85% 30%, rgba(255, 20, 147, 0.38), transparent 45%),
+    radial-gradient(circle at 50% 110%, rgba(57, 255, 20, 0.32), transparent 50%),
+    linear-gradient(135deg, #0b0620 0%, #1a0b3a 45%, #0d1b33 100%);
+  color: #fff;
+}
+.ig-texto-ouro {
+  background: linear-gradient(90deg, #FFD700, #FFF6A8, #FFB800, #FFD700, #FFF6A8);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: ig-texto-ouro 3s linear infinite;
+  filter: drop-shadow(0 0 14px rgba(255, 215, 0, 0.55));
+}
+.ig-botao {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #FFD700 0%, #FFB800 45%, #FF1493 100%);
+  color: #111;
+  border: 2px solid #111;
+  animation: ig-pulso 2.2s ease-in-out infinite;
+}
+.ig-botao::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  animation: ig-brilho 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.ig-moeda {
+  position: absolute;
+  bottom: -20px;
+  font-size: 1.6rem;
+  animation: ig-moeda 5s linear infinite;
+  pointer-events: none;
+}
+.ig-cintila {
+  position: absolute;
+  color: #FFF6A8;
+  animation: ig-cintila 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.ig-quica { animation: ig-quica 1.8s ease-in-out infinite; display: inline-block; }
+.ig-entra { animation: ig-entra 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ig-aba-lateral {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ig-moldura, .ig-botao, .ig-botao::after, .ig-moeda, .ig-cintila, .ig-quica, .ig-texto-ouro { animation: none !important; }
+  .ig-moeda { display: none; }
+}
+.ig-moeda-grande {
+  background: radial-gradient(circle at 30% 30%, #FFF6A8, #FFD700 45%, #C99700);
+  box-shadow: 0 0 60px rgba(255, 215, 0, 0.7);
+}
+.ig-caixa-link { box-shadow: 0 0 30px rgba(255, 215, 0, 0.35); }
+.ig-chave-acesa { box-shadow: 0 0 28px rgba(57, 255, 20, 0.8); }
