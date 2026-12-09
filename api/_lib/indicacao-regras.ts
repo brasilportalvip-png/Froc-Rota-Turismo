@@ -208,7 +208,10 @@ export function mascararPix(chave: string): string {
 /** Primeiro nome para mostrar ao anunciante convidado ("Indicado por Ana"). */
 export function primeiroNome(nome: unknown): string {
   const n = String(nome ?? '').trim().split(/\s+/)[0] || '';
-  return n.slice(0, 24);
+  // Nunca mostra e-mail, telefone ou código no lugar do nome.
+  if (!n || n.includes('@') || /\d/.test(n) || !/\p{L}/u.test(n)) return '';
+  const limpo = n.replace(/[^\p{L}'-]/gu, '').slice(0, 24);
+  return limpo ? limpo.charAt(0).toLocaleUpperCase('pt-BR') + limpo.slice(1) : '';
 }
 
 export function resumoComissoes(lista: Array<Pick<ComissaoDoc, 'status' | 'comissaoCents'>>) {
