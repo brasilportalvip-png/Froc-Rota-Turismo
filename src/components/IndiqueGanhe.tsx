@@ -335,13 +335,19 @@ export const IndiqueGanhePopup: React.FC<{ blocked: boolean; onVisibleChange?: (
 /* ------------------------------------------------------------------ */
 export const ConviteRecebido: React.FC<{ className?: string }> = ({ className = '' }) => {
   const info = useInfoIndicacao();
-  if (!info?.ativo || !info.indicador?.nome) return null;
+  if (!info?.ativo || !info.indicador) return null;
   return (
     <div className={`ig-moldura ${className}`} data-testid="convite-recebido">
       <div className="ig-palco px-4 py-3 flex items-center gap-3">
         <span className="ig-quica text-2xl" aria-hidden="true">🎁</span>
         <p className="text-sm font-bold relative">
-          Você chegou pelo convite de <span className="ig-texto-ouro">{info.indicador.nome}</span>. Bem-vindo à Froc Rota!
+          {info.indicador.nome ? (
+            <>
+              Você chegou pelo convite de <span className="ig-texto-ouro">{info.indicador.nome}</span>. Bem-vindo à Froc Rota!
+            </>
+          ) : (
+            <>Você chegou por um convite. Bem-vindo à Froc Rota!</>
+          )}
         </p>
       </div>
     </div>

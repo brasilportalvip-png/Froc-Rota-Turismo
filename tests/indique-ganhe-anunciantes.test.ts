@@ -338,3 +338,24 @@ test('antifraude: com alerta, a equipe só paga marcando "conferi os alertas"', 
   const r2 = await marcarComissaoPaga(db, '50', 'dona@froc', 'x', true);
   assert.equal(r2.ok, true);
 });
+
+test('convite mostra o primeiro nome do DONO do link (João), o nome atual, e nunca e-mail', async () => {
+  const { db } = bancoMemoria();
+  const JOAO = { uid: 'uid-joao', id: 9, name: 'joão pedro silva' };
+  await db.collection('users').doc(JOAO.uid).set({ name: JOAO.name });
+  const cJoao = await garantirCodigo(db, JOAO);
+  const cAna = await garantirCodigo(db, ANA);
+  assert.equal((await quemIndicou(db, cJoao))?.nome, 'João');
+  assert.equal((await quemIndicou(db, cAna))?.nome, 'Ana');
+  // Trocou o nome no perfil: o convite acompanha
+  await db.collection('users').doc(JOAO.uid).set({ name: 'Joaquim Pedro' }, { merge: true });
+  assert.equal((await quemIndicou(db, cJoao))?.nome, 'Joaquim');
+  // Conta só com e-mail: não expõe o e-mail
+  const MAIL = { uid: 'uid-mail', id: 10, name: 'fulano@gmail.com' };
+  await db.collection('users').doc(MAIL.uid).set({ name: MAIL.name });
+  const cMail = await garantirCodigo(db, MAIL);
+  assert.equal((await quemIndicou(db, cMail))?.nome, '');
+  // A comissão fica com o dono do link usado
+  const v = await vincularAnunciante(db, { codigo: cJoao, merchantId: 60, merchantNome: 'Pousada', donoUid: DONO.uid });
+  assert.deepEqual(v, { ok: true, afiliadoNome: 'João' });
+});

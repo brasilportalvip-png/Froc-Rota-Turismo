@@ -106,7 +106,11 @@ export async function quemIndicou(db: Db, codigo: unknown): Promise<{ codigo: st
   if (!c) return null;
   const s = await codRef(db, c).get();
   if (!s.exists) return null;
-  return { codigo: c, nome: String(s.data()?.nome || '') };
+  // Nome de agora do DONO do link (se ele trocou o nome no perfil, já aparece o novo).
+  const uid = String(s.data()?.uid || '');
+  const u = uid ? await db.collection('users').doc(uid).get() : null;
+  const atual = u?.exists ? primeiroNome(u.data()?.name || u.data()?.displayName) : '';
+  return { codigo: c, nome: atual || primeiroNome(s.data()?.nome) };
 }
 
 /**

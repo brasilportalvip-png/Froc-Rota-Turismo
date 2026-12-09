@@ -264,7 +264,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
       });
       if (res.indicacao?.ok) {
         esquecerCodigo();
-        notify(`Indicação registrada: você chegou pelo convite de ${res.indicacao.afiliadoNome || 'um parceiro'}.`, 'info');
+        notify(res.indicacao.afiliadoNome ? `Indicação registrada: você chegou pelo convite de ${res.indicacao.afiliadoNome}.` : 'Indicação registrada.', 'info');
       }
       const v = res.verification?.status;
       notify(
