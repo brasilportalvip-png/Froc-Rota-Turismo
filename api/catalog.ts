@@ -18,6 +18,8 @@ import {
   sendJson,
 } from './_lib/http.js';
 import { computePriceFromRule, resolvePricingRule } from './_lib/pricing.js';
+import { lerConfigIndicacao, quemIndicou, type Db as IndicacaoDb } from './_lib/indicacao.js';
+import { calcularComissaoCents, INDICACAO_DIAS_LIBERACAO } from './_lib/indicacao-regras.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus, precosDosDiasVizinhos, publicFlightResult, searchLiveFlightsIfConfigured } from './_lib/travel.js';
 import { semaforoPrecos } from './_lib/aeroportos.js';
@@ -104,6 +106,39 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const route = getRoutePath(req);
   if (!checkRateLimit(req, res, 'catalog:api', 240, 60000)) return;
   const query = getQuery(req);
+
+  // GET /api/indicacao/info?codigo=XXXX — Indique e Ganhe: regras públicas e quem indicou (só o primeiro nome)
+  if (req.method === 'GET' && route === '/indicacao/info') {
+    if (!checkRateLimit(req, res, 'indicacao:info', 60, 60000)) return;
+    try {
+      const db = adminDb as unknown as IndicacaoDb;
+      const [cfg, planosSnap, indicador] = await Promise.all([
+        lerConfigIndicacao(db),
+        adminDb.collection('merchant_plans').where('active', '==', true).get(),
+        query.codigo ? quemIndicou(db, query.codigo) : Promise.resolve(null),
+      ]);
+      const planos = planosSnap.docs
+        .map((d) => d.data() as { name?: string; monthlyPriceCents?: number })
+        .filter((p) => Number(p.monthlyPriceCents) > 0)
+        .sort((a, b) => Number(a.monthlyPriceCents) - Number(b.monthlyPriceCents))
+        .map((p) => ({
+          nome: String(p.name || 'Plano'),
+          precoCents: Number(p.monthlyPriceCents),
+          comissaoCents: calcularComissaoCents(Number(p.monthlyPriceCents), cfg.percentual),
+        }));
+      sendJson(res, 200, {
+        ativo: cfg.ativo,
+        percentual: cfg.percentual,
+        diasLiberacao: INDICACAO_DIAS_LIBERACAO,
+        planos,
+        indicador: cfg.ativo ? indicador : null,
+      });
+    } catch (error) {
+      console.error('GET /api/indicacao/info error:', error);
+      sendJson(res, 500, { error: 'Erro ao carregar o programa de indicação.' });
+    }
+    return;
+  }
 
   // POST /api/intent/suggest — oportunidade personalizada para o destino em que a pessoa está interessada
   if (req.method === 'POST' && route === '/intent/suggest') {

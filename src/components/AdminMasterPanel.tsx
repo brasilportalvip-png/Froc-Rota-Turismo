@@ -1,3 +1,4 @@
+import { AdminIndicacoesPanel } from './AdminIndicacoesPanel.tsx';
 import React, { useRef, useCallback, useEffect, useState } from 'react';
 import {
   Bot,
@@ -201,7 +202,7 @@ export const AdminMasterPanel: React.FC<{
   };
 
   const [tab, setTab] = useState<
-    'merchants' | 'trust' | 'radar' | 'finance' | 'bookings' | 'denuncias' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
+    'merchants' | 'trust' | 'radar' | 'finance' | 'bookings' | 'indicacoes' | 'denuncias' | 'agents' | 'editorial' | 'popups' | 'concierge' | 'subadmins' | 'integrations' | 'audit'
   >(getDefaultAllowedTab);
   const [filtroReservas, setFiltroReservas] = useState<'pendencias' | 'todas'>('pendencias');
 
@@ -700,6 +701,7 @@ export const AdminMasterPanel: React.FC<{
                   }`,
                   show: hasAdminPermission('finance'),
                 },
+                { id: 'indicacoes', label: '🎁 Indique e Ganhe', show: hasAdminPermission('finance') },
                 { id: 'agents', label: '🤖 200 Agentes IA', show: hasAdminPermission('agents') },
                 { id: 'editorial', label: `📰 Jornal${jornal?.postsDiariosAtivos === false ? ' · OFF' : ''} (${posts.length})`, show: hasAdminPermission('editorial') },
                 { id: 'popups', label: `📣 Pop-ups (${popups.length})`, show: hasAdminPermission('editorial') },
@@ -795,6 +797,8 @@ export const AdminMasterPanel: React.FC<{
             )}
 
             {tab === 'trust' && <AdminTrustPanel />}
+
+            {tab === 'indicacoes' && <AdminIndicacoesPanel />}
 
             {tab === 'radar' && <AdminRadarPanel />}
 

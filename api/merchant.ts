@@ -8,7 +8,8 @@ import { recordAuditLog } from './_lib/audit.js';
 import { authenticateRequest } from './_lib/auth.js';
 import { getAllDocs, nextSeqId } from './_lib/firestore-helpers.js';
 import { generateResilientJson, resolveGeminiKeySlots } from './_lib/gemini-resilience.js';
-import { getIdentityCheck, isIdentityApproved, isValidCnpj, isValidCpf, normalizeCpf, publicIdentityStatus } from './_lib/identity.js';
+import { cpfHash, getIdentityCheck, isIdentityApproved, isValidCnpj, isValidCpf, normalizeCpf, publicIdentityStatus } from './_lib/identity.js';
+import { type Db, vincularAnunciante } from './_lib/indicacao.js';
 import { isPlanActive, merchantBlockers, MerchantLike, refreshMerchantListingsVisibility } from './_lib/merchant-status.js';
 import { cancelCardSubscription, createCardSubscription } from './_lib/mp-marketplace.js';
 import {
@@ -223,6 +224,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         state?: string;
         phone?: string;
         bio?: string;
+        indicacao?: string;
       }>(req);
 
       const {
@@ -327,6 +329,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       };
 
       await adminDb.collection('merchants').doc(String(id)).set(merchant);
+
+      // Indique e Ganhe: liga a empresa a quem mandou o link (nunca atrapalha o cadastro).
+      let indicacao: { ok: boolean; afiliadoNome?: string; motivo?: string } | null = null;
+      if (body.indicacao) {
+        try {
+          indicacao = await vincularAnunciante(adminDb as unknown as Db, {
+            codigo: body.indicacao,
+            merchantId: id,
+            merchantNome: merchant.tradeName,
+            donoUid: user.uid,
+            documentoAnuncianteHash: docDigits.length === 11 ? cpfHash(docDigits) : null,
+            documentoEmpresaHash: cpfHash(docDigits),
+          });
+        } catch (indErr) {
+          console.error('indicacao vincular error:', indErr);
+        }
+      }
       if (user.role === 'tourist') {
         await adminDb.collection('users').doc(user.uid).set({ role: 'merchant' }, { merge: true });
       }
@@ -349,7 +368,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       const fresh = (await adminDb.collection('merchants').doc(String(id)).get()).data() ?? merchant;
 
-      sendJson(res, 201, { merchant: fresh, verification, plan });
+      sendJson(res, 201, { merchant: fresh, verification, plan, indicacao });
     } catch (error) {
       console.error('POST /api/merchant/onboard error:', error);
       sendJson(res, 500, { error: 'Erro ao cadastrar parceiro.' });

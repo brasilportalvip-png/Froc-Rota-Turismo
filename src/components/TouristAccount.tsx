@@ -19,6 +19,7 @@ import {
 } from '../types.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { IdentityVerification } from './IdentityVerification.tsx';
+import { IndiqueGanheCartaoConta } from './IndiqueGanhe.tsx';
 import { formatMoney } from '../i18n/translations.ts';
 import { FuturisticModalHeader, SecurityPinCard } from './DesignSystem.tsx';
 
@@ -379,6 +380,7 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
         </div>
 
         <div className="p-6 md:p-8 space-y-6">
+          <IndiqueGanheCartaoConta />
           <IdentityVerification purpose="para reservar" />
           {loading ? (
             <div className="py-8 text-center text-sm text-[#111111]/70">

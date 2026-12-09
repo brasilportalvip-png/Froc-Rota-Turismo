@@ -23,6 +23,18 @@ import { VitrinePremium } from './components/VitrinePremium.tsx';
 import { IntentOpportunity } from './components/IntentOpportunity.tsx';
 import { AdvertiserCampaign } from './components/AdvertiserCampaign.tsx';
 import { firstName, greeting, trackText } from './lib/intent.ts';
+import { capturarCodigoDaUrl, EVENTO_ABRIR_INDIQUE } from './lib/indicacao.ts';
+import {
+  IndiqueGanheAbaLateral,
+  IndiqueGanheBanner,
+  IndiqueGanheBotaoTopo,
+  IndiqueGanheFaixa,
+  IndiqueGanheModal,
+  IndiqueGanhePopup,
+} from './components/IndiqueGanhe.tsx';
+
+// Indique e Ganhe: quem chega por um link ?indica=XXXX tem o código guardado no aparelho (60 dias).
+if (typeof window !== 'undefined') capturarCodigoDaUrl();
 
 const CATEGORIA_PT: Record<string, string> = {
   praia: 'Praia',
@@ -118,6 +130,8 @@ function FrocRotaPlatform() {
   const [showChat, setShowChat] = useState(false);
   const [intentVisible, setIntentVisible] = useState(false);
   const [campanhaVisivel, setCampanhaVisivel] = useState(false);
+  const [showIndique, setShowIndique] = useState(false);
+  const [indiqueVisivel, setIndiqueVisivel] = useState(false);
 
   const hasOpenOverlay = Boolean(
     selectedDestination ||
@@ -128,7 +142,8 @@ function FrocRotaPlatform() {
       showAccount ||
       showAdmin ||
       showLegal ||
-      showChat
+      showChat ||
+      showIndique
   );
 
   // IA de intenção: o que a pessoa abre conta como interesse (guardado só no aparelho, com consentimento)
@@ -190,6 +205,8 @@ function FrocRotaPlatform() {
         setShowAIModal(false);
       } else if (showLegal) {
         setShowLegal(false);
+      } else if (showIndique) {
+        setShowIndique(false);
       }
       pushedHistoryRef.current = false;
     };
@@ -205,6 +222,7 @@ function FrocRotaPlatform() {
     showAccount,
     showAIModal,
     showLegal,
+    showIndique,
   ]);
 
   const loadCatalog = useCallback(async () => {
@@ -251,6 +269,13 @@ function FrocRotaPlatform() {
     } finally {
       setLoadingCatalog(false);
     }
+  }, []);
+
+  // Qualquer botão do Indique e Ganhe abre a página do programa.
+  useEffect(() => {
+    const abrir = () => setShowIndique(true);
+    window.addEventListener(EVENTO_ABRIR_INDIQUE, abrir);
+    return () => window.removeEventListener(EVENTO_ABRIR_INDIQUE, abrir);
   }, []);
 
   // Outras partes do site pedem para abrir o chat (ex.: "Quero este voo" na busca de passagens).
@@ -501,6 +526,7 @@ function FrocRotaPlatform() {
           </nav>
 
           <div className="shrink-0 flex items-center gap-2">
+            <IndiqueGanheBotaoTopo />
             <BuscaSite destinos={destinations} ofertas={listings} onEscolher={onEscolherBusca} />
             {dbUser ? (
               <button
@@ -570,6 +596,7 @@ function FrocRotaPlatform() {
               >
                 🏆 Painel do Anunciante
               </button>
+              <IndiqueGanheBotaoTopo variante="barra" />
               {isAnyAdmin && (
                 <button
                   type="button"
@@ -629,6 +656,9 @@ function FrocRotaPlatform() {
             ))}
           </div>
         </section>
+
+        {/* INDIQUE E GANHE: faixa iluminada */}
+        <IndiqueGanheFaixa />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-20">
           {catalogError && (
@@ -1014,6 +1044,9 @@ function FrocRotaPlatform() {
             )}
           </section>
 
+          {/* INDIQUE E GANHE: destaque grande */}
+          <IndiqueGanheBanner />
+
           {/* JORNAL EDITORIAL — 5 POSTS DIÁRIOS */}
           <EditorialDailySection initialPostSlug={initialPostSlug} />
 
@@ -1086,6 +1119,13 @@ function FrocRotaPlatform() {
               className="hover:text-[#FF1493]"
             >
               Painel do Anunciante
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowIndique(true)}
+              className="font-extrabold text-[#FF1493] hover:underline"
+            >
+              🎁 Indique e Ganhe
             </button>
             <a href="/destinos" className="hover:text-[#FF1493]">Destinos do Brasil</a>
             <a href="/blog" className="hover:text-[#FF1493]">Blog de viagem</a>
@@ -1191,6 +1231,8 @@ function FrocRotaPlatform() {
         {showLegal && <LegalComplianceModal onClose={() => setShowLegal(false)} />}
       </Suspense>
 
+      {showIndique && <IndiqueGanheModal onClose={() => setShowIndique(false)} />}
+
       {/* SMART PROMOTIONAL POP-UP ENGINE (54+ READY MODELS) */}
       {/* Só um pop-up por vez: privacidade/oportunidade da IA têm prioridade sobre os demais */}
       <IntentOpportunity
@@ -1205,8 +1247,13 @@ function FrocRotaPlatform() {
         onAdvertise={() => setShowMerchantPortal(true)}
         onVisibleChange={setCampanhaVisivel}
       />
+      <IndiqueGanhePopup
+        blocked={hasOpenOverlay || intentVisible || campanhaVisivel}
+        onVisibleChange={setIndiqueVisivel}
+      />
+      <IndiqueGanheAbaLateral escondido={hasOpenOverlay || indiqueVisivel} />
       <PromoPopupEngine
-        blockedByOverlay={hasOpenOverlay || intentVisible || campanhaVisivel}
+        blockedByOverlay={hasOpenOverlay || intentVisible || campanhaVisivel || indiqueVisivel}
         userAudience={dbUser?.role === 'merchant' ? 'merchants' : 'tourists'}
         onAction={handlePopupAction}
       />
