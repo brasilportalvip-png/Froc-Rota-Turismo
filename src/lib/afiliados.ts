@@ -58,6 +58,15 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     descricao: 'A companhia com mais cidades no Brasil, inclusive destinos do interior.',
   },
   {
+    id: 'gol',
+    nome: 'GOL',
+    awinmid: '32843',
+    site: 'https://www.voegol.com.br/',
+    categoria: 'aereo',
+    nacional: true,
+    descricao: 'Voos nacionais para as capitais e os principais destinos turísticos do Brasil.',
+  },
+  {
     id: 'hoteis',
     nome: 'Hoteis.com',
     awinmid: '117697',
@@ -74,7 +83,8 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     categoria: 'seguro',
     descricao: 'Compare planos de seguro viagem de várias seguradoras e contrate on-line.',
   },
-  // Aguardando aprovação na Awin (entram aqui quando aprovarem): GOL 32843, Decolar 102459, LATAM 60535.
+  // Aguardando aprovação na Awin (entram aqui quando aprovarem): Decolar 102459, LATAM 60535.
+  // GOL (32843) aprovada em 11/12/2026.
 ];
 
 /** Link rastreado da Awin. `clickref` identifica de onde veio a venda no relatório da Awin (ex.: o destino). */
