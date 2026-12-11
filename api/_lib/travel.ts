@@ -97,13 +97,13 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         : 'Pronto para conexão contratual/afiliada com Trivago e comparadores externos.',
     },
     {
-      provider: 'Companhias aéreas: Azul e Avianca (afiliados Awin)',
+      provider: 'Companhias aéreas: Azul, GOL e Avianca (afiliados Awin)',
       category: 'flights',
       configured: true,
       docsUrl: 'https://ui.awin.com/',
       requiredEnvVars: [],
       notes:
-        'Ativo: Azul (75746, também em "Voos para" de cada destino) e Avianca (123822) em "Companhias aéreas parceiras". Também ativos: Hoteis.com (117697) em "Onde ficar" e Melhor Seguro (120992) em "Seguro viagem". Aguardando: GOL 32843, Decolar 102459, LATAM 60535.',
+        'Ativo: Azul (75746) e GOL (32843), também em "Voos para" de cada destino, e Avianca (123822) em "Companhias aéreas parceiras". Também ativos: Hoteis.com (117697) em "Onde ficar" e Melhor Seguro (120992) em "Seguro viagem". Aguardando: Decolar 102459, LATAM 60535.',
     },
     {
       provider: 'Ônibus: Buser e DeÔnibus (afiliados Awin)',

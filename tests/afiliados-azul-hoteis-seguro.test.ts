@@ -14,7 +14,7 @@ test('Azul (Awin 75746): companhia aérea nacional, aparece também nos destinos
   assert.equal(azul.awinmid, '75746');
   assert.equal(azul.categoria, 'aereo');
   assert.equal(azul.nacional, true);
-  assert.deepEqual(parceirosAwin('aereo').filter((p) => p.nacional).map((p) => p.id), ['azul']);
+  assert.deepEqual(parceirosAwin('aereo').filter((p) => p.nacional).map((p) => p.id), ['azul', 'gol']);
   const u = new URL(linkAwin(azul, 'froc-bonito'));
   assert.equal(u.searchParams.get('awinaffid'), '3169538');
   assert.equal(u.searchParams.get('ued'), 'https://www.voeazul.com.br/');
