@@ -239,7 +239,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
   const gerar = async (i: number) => {
     const slot = existingToday.length + i;
     const destino = DESTINOS_BRASIL[(dayIndex * 5 + slot) % DESTINOS_BRASIL.length];
-    const angle = ANGLES[(slot + Math.floor(dayIndex / 20)) % ANGLES.length];
+    const angle = anguloParaDestino(ANGLES[(slot + Math.floor(dayIndex / 20)) % ANGLES.length], destino);
     const seeded = allDests.find((d) => d.slug === destino.slug);
     const relatedListings = seeded ? allListings.filter((l) => l.destinationId === seeded.id) : [];
     // Toda matéria sai com FOTO REAL do destino (Wikimedia Commons, com crédito do fotógrafo).
@@ -295,6 +295,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
                 '- metaDescription: entre 125 e 155 caracteres, com a focusKeyphrase e uma chamada para ação.',
                 '- body: 450 a 700 palavras. O PRIMEIRO parágrafo contém a focusKeyphrase. Use 3 a 5 intertítulos em linhas próprias começando com "## " (pelo menos um com a focusKeyphrase). Parágrafos curtos (até 4 frases), frases curtas, voz ativa, palavras de transição. Repita a focusKeyphrase de forma natural de 3 a 6 vezes.',
                 '- Termine com um parágrafo chamando o leitor a ver passeios, hospedagens e passagens na Froc Rota.',
+                'Título em português correto, com as preposições certas (ex.: "Gastronomia na Chapada dos Guimarães", "O que fazer em Bonito").',
                 'Verdade sempre: use só fatos do destino e conhecimento geral consolidado. NUNCA invente nomes de empresas, hotéis, preços, telefones ou estatísticas. Não repita títulos existentes.',
               ].join('\n'),
               responseMimeType: 'application/json',
@@ -391,4 +392,18 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
     date: today,
     existingCount: existingToday.length + createdPosts.length,
   };
+}
+
+/** Destino sem mar não ganha matéria de "praias" (evita títulos como "Praias em Itatiaia"). */
+const COM_MAR = new Set(['recife', 'olinda', 'aracaju', 'joao-pessoa', 'maceio', 'fortaleza', 'natal', 'salvador']);
+const SEM_MAR = new Set(['curitiba', 'morretes']); // "Serra do Mar" no texto não é praia
+
+export function anguloParaDestino(angle: string, d: { slug?: string; categoria: string; resumo: string; atrativos: string[] }): string {
+  if (angle !== 'praias') return angle;
+  if (d.slug && COM_MAR.has(d.slug)) return angle;
+  if (d.slug && SEM_MAR.has(d.slug)) return 'natureza';
+  if (d.categoria === 'praia' || d.categoria === 'ilha') return angle;
+  const texto = `${d.resumo} ${d.atrativos.join(' ')}`.toLowerCase();
+  if (/\b(praias?|ilhas?|baía|litoral|mar)\b/.test(texto)) return angle;
+  return d.categoria === 'cachoeira' ? 'cachoeiras' : 'natureza';
 }

@@ -240,7 +240,7 @@ export function textToHtml(text: string): { html: string; subheadings: number } 
   return { html, subheadings };
 }
 
-export const LEGAL_UPDATED = '09/12/2026';
+export const LEGAL_UPDATED = '16/12/2026';
 
 /** E-mail oficial de contato (CONTACT_EMAIL na Vercel; sem ele, o e-mail do responsável). */
 export function contactLine(): string {
@@ -299,7 +299,7 @@ ${identificacaoHtml()}
 <h2>Passeios de parceiros afiliados</h2>
 <p>Algumas páginas mostram passeios da Viator e da GetYourGuide. Nesses casos a reserva, o pagamento, o cancelamento e o atendimento são feitos diretamente no site do parceiro, conforme as regras dele; a Froc Rota apenas indica o passeio e pode receber comissão por isso.</p>
 <h2>Anunciantes</h2>
-<p>Anunciantes assinam um plano pago com cobrança automática mensal no cartão. O anúncio só é publicado com cadastro verificado, plano em dia e conta Mercado Pago conectada. O anunciante garante que as informações, fotos e preços são verdadeiros e que tem direito de usá-los.</p>
+<p>Anunciantes assinam um plano pago com cobrança automática mensal no cartão pelo Mercado Pago (não há plano gratuito) e podem desligar a renovação quando quiserem. Além do plano, cada reserva feita pelo site paga à Froc Rota a comissão escolhida pelo próprio anunciante, de 14% a 25%, no leilão de comissão: quem oferece mais aparece primeiro no destino. O valor da reserva cai direto na conta Mercado Pago do anunciante, já descontada essa comissão. O anúncio só é publicado com cadastro verificado, plano em dia e conta Mercado Pago conectada. O anunciante garante que as informações, fotos e preços são verdadeiros e que tem direito de usá-los.</p>
 <h2>Indique e Ganhe (indicação de anunciantes)</h2>
 <p>Qualquer pessoa com conta pode indicar anunciantes pelo próprio link. Quem indica recebe o percentual informado no site (hoje 55%) sobre a primeira mensalidade paga pelo anunciante indicado, uma única vez por anunciante — se ele apagar o anúncio, a empresa ou a conta e se cadastrar de novo, não há novo prêmio. O valor é liberado 7 dias após o pagamento e cancelado se a cobrança for devolvida ou contestada. Para receber é preciso ter a identidade verificada e cadastrar uma chave Pix. Não vale indicar a si mesmo; fraude cancela as comissões. A Froc Rota pode alterar ou encerrar o programa, mantendo o percentual de quem já foi indicado.</p>
 <h2>Conteúdo e avaliações</h2>

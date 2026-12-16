@@ -45,8 +45,9 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
   } | null>(null);
 
   // Concierge request state
-  const [cOrigin, setCOrigin] = useState('São Paulo, SP');
-  const [cDest, setCDest] = useState('Fernando de Noronha ou Paraty');
+  // Campos começam vazios (com exemplo em cinza): antes vinham preenchidos e quem só clicava em enviar mandava dados de exemplo.
+  const [cOrigin, setCOrigin] = useState('');
+  const [cDest, setCDest] = useState('');
   const [cStart, setCStart] = useState(
     new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
   );
@@ -54,7 +55,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
     new Date(Date.now() + 35 * 86400000).toISOString().slice(0, 10)
   );
   const [cTravelers, setCTravelers] = useState('2');
-  const [cBudget, setCBudget] = useState('8500');
+  const [cBudget, setCBudget] = useState('');
   const [cStyle, setCStyle] = useState('Experiência completa (voos + pousada + passeios)');
   const [cNotes, setCNotes] = useState('');
   const [sendingConcierge, setSendingConcierge] = useState(false);
@@ -635,6 +636,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                     <input
                       required
                       value={cOrigin}
+                      placeholder="Ex.: São Paulo, SP"
                       onChange={(e) => setCOrigin(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border-2 border-[#111111]/15 text-sm focus:border-[#111111] outline-none"
                     />
@@ -644,6 +646,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                     <input
                       required
                       value={cDest}
+                      placeholder="Ex.: Fernando de Noronha ou Paraty"
                       onChange={(e) => setCDest(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border-2 border-[#111111]/15 text-sm focus:border-[#111111] outline-none"
                     />
@@ -690,6 +693,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                       type="number"
                       min={500}
                       value={cBudget}
+                      placeholder="Ex.: 8500"
                       onChange={(e) => setCBudget(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border-2 border-[#111111]/15 text-sm font-mono-tabular focus:border-[#111111] outline-none"
                     />
