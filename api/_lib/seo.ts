@@ -138,6 +138,7 @@ nav.bc{font-size:13px;color:#555;margin-bottom:10px}nav.bc a{color:#555}
 h1{font-size:clamp(26px,4vw,40px);line-height:1.15;margin:6px 0 12px}
 h2{font-size:22px;margin:28px 0 8px}
 .lead{font-size:18px;color:#333}
+.card.convite{display:flex;gap:22px;align-items:center;margin:0 0 20px;padding:20px}.card.convite img{flex:0 0 auto;width:112px;height:auto;background:#fdfaf3;border-radius:14px;padding:6px}.card.convite h2{margin:4px 0 6px}.card.convite .k{color:#e3c271}@media(max-width:560px){.card.convite{flex-direction:column;text-align:center}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:14px 0}
 .card{background:#fff;border:1px solid #e5e5e0;border-radius:16px;padding:16px;text-decoration:none;color:#111;display:block;transition:transform .15s,box-shadow .15s}
 .card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.08)}

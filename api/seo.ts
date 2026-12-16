@@ -4,6 +4,8 @@ import { adminDb } from './_lib/firebase-admin.js';
 import { ApiRequest, ApiResponse, getQuery } from './_lib/http.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { EMPRESA, emailContato } from './_lib/empresa.js';
+import { CAT_MODULO, CAT_PLURAL, MODULO_AREA } from './_lib/prospects.js';
+import { contarConcorrentes } from './_lib/prospects-db.js';
 import {
   clip,
   contactLine,
@@ -529,6 +531,20 @@ ${
     }
 
     if (route === 'anuncie') {
+      // Convite do Radar de parceiros: /anuncie?d=paraty&c=barco personaliza título, prévia e destaque.
+      const convDest = findDestinoBrasil(String(q.d || '').toLowerCase());
+      const convCat = CAT_PLURAL[String(q.c || '')] ? String(q.c) : '';
+      const convArea = convCat ? CAT_PLURAL[convCat] : 'turismo';
+      const convConc = convDest && convCat ? await contarConcorrentes(convDest.slug, convCat) : null;
+      const conviteHtml = convDest
+        ? `<div class="card gold convite"><img src="/logo-froc-rota.png" alt="Froc Rota Turismo" width="112" height="123"><div><span class="k">Convite especial</span><h2>${escapeHtml(
+            `${convArea[0].toUpperCase()}${convArea.slice(1)} em ${convDest.nome}: sua vitrine na Froc Rota`
+          )}</h2><p>${escapeHtml(
+            convConc === 0
+              ? `Hoje ainda não há nenhum anúncio de ${MODULO_AREA[CAT_MODULO[convCat]]} em ${convDest.nome} no site. Quem entra primeiro ocupa o topo da vitrine da cidade.`
+              : `Turistas que planejam ${convDest.nome} encontram aqui o guia da cidade, o jornal de viagem e as sugestões da nossa IA. Seu negócio pode estar exatamente onde a decisão acontece.`
+          )}</p></div></div>`
+        : `<div class="card gold convite"><img src="/logo-froc-rota.png" alt="Froc Rota Turismo" width="112" height="123"><div><span class="k">Para negócios de turismo</span><h2>A vitrine do turismo brasileiro</h2><p>Guia de ${DESTINOS_BRASIL.length} destinos, jornal de viagem e uma IA que indica parceiros para quem já está planejando a viagem.</p></div></div>`;
       const plans = (await adminDb.collection('merchant_plans').where('active', '==', true).get()).docs
         .map((x) => x.data())
         .filter((x) => Number(x.monthlyPriceCents) > 0)
@@ -538,16 +554,23 @@ ${
         200,
         renderPage({
           path: '/anuncie',
-          title: seoTitle('Anuncie seu negócio de turismo na Froc Rota'),
+          image: `${base}/og-convite-parceiro.jpg`,
+          title: convDest
+            ? seoTitle(`Convite: ${convArea} em ${convDest.nome} na Froc Rota`)
+            : seoTitle('Anuncie seu negócio de turismo na Froc Rota'),
           description: metaDescription(
-            'Anuncie seu negócio de turismo na Froc Rota: passeios de barco, pousadas, casas, restaurantes e guias, com reserva on-line e pagamento direto no seu Mercado Pago.'
+            convDest
+              ? `Seu negócio de ${convArea} em ${convDest.nome} na vitrine da Froc Rota: página no Google, IA que indica você a quem planeja a viagem e pagamento direto no seu Mercado Pago.`
+              : 'Anuncie seu negócio de turismo na Froc Rota: passeios de barco, pousadas, casas, restaurantes e guias, com reserva on-line e pagamento direto no seu Mercado Pago.'
           ),
-          h1: 'Anuncie seu negócio de turismo para quem já está planejando a viagem',
+          h1: convDest
+            ? `Coloque seu negócio de ${convArea} em ${convDest.nome} na frente de quem já está planejando a viagem`
+            : 'Anuncie seu negócio de turismo para quem já está planejando a viagem',
           breadcrumbs: [
             { name: 'Início', path: '/' },
             { name: 'Anuncie', path: '/anuncie' },
           ],
-          bodyHtml: `<p class="lead">Quem chega à Froc Rota já está escolhendo o destino. Anuncie seu negócio de turismo onde a decisão acontece: no guia do destino, no blog diário e nas sugestões da nossa IA.</p>
+          bodyHtml: `${conviteHtml}<p class="lead">Quem chega à Froc Rota já está escolhendo o destino. Anuncie seu negócio de turismo onde a decisão acontece: no guia do destino, no blog diário e nas sugestões da nossa IA.</p>
 <div class="btns"><a class="btn p" href="/?painel=anunciante">Começar meu cadastro</a><a class="btn s" href="/destinos">Ver os ${DESTINOS_BRASIL.length} destinos</a></div>
 <h2>Por que anunciar aqui</h2>
 <div class="grid">

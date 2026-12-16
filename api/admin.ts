@@ -2,7 +2,9 @@ import crypto from 'node:crypto';
 import { definirFotoDoDestino } from './_lib/fotos.js';
 import { adminAuth, adminDb } from './_lib/firebase-admin.js';
 import { agentVerifyMerchant } from './_lib/agent-jobs.js';
-import { buildPartnerInvite } from './_lib/prospects.js';
+import { assuntoConvite, buildPartnerInvite, linkProposta } from './_lib/prospects.js';
+import { findDestinoBrasil } from './_lib/brasil-destinos.js';
+import { contarConcorrentes, menorPlanoPagoCents } from './_lib/prospects-db.js';
 import { dispatchAgentTask, ensure200AgentsSeeded } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { requireAdminContext } from './_lib/auth.js';
@@ -501,7 +503,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const ctx = await requireAdminContext(req, res, 'merchants');
     if (!ctx) return;
     try {
-      const body = await parseJsonBody<{ placeId?: string; destino?: string; categoria?: string }>(req);
+      const body = await parseJsonBody<{ placeId?: string; destino?: string; categoria?: string; status?: string }>(req);
       const placeId = String(body.placeId || '').trim();
       if (!/^[A-Za-z0-9_-]{10,300}$/.test(placeId)) {
         sendJson(res, 400, { error: 'Lugar inválido.' });
@@ -518,7 +520,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         placeId,
         destino: String(body.destino || '').slice(0, 60),
         categoria: String(body.categoria || '').slice(0, 30),
-        status: 'novo',
+        // "contatado" quando é salvo pelo envio do convite (Radar → Enviar no WhatsApp).
+        status: body.status === 'contatado' ? 'contatado' : 'novo',
         note: '',
         createdByEmail: ctx.dbUser.email,
         createdAt: new Date().toISOString(),
@@ -553,12 +556,36 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const ctx = await requireAdminContext(req, res, 'merchants');
     if (!ctx) return;
     try {
-      const body = await parseJsonBody<{ businessName?: string; destino?: string; categoria?: string }>(req);
+      const body = await parseJsonBody<{
+        businessName?: string;
+        destino?: string;
+        categoria?: string;
+        rating?: number | null;
+        ratings?: number;
+      }>(req);
+      const destinoSlug = String(body.destino || '').slice(0, 60);
+      const categoria = String(body.categoria || '').slice(0, 30);
+      const [concorrentes, planoMinimoCents] = await Promise.all([
+        contarConcorrentes(destinoSlug, categoria),
+        menorPlanoPagoCents(),
+      ]);
+      const rating = Number(body.rating);
+      const businessName = String(body.businessName || '').slice(0, 80);
       const text = await buildPartnerInvite({
-        businessName: String(body.businessName || '').slice(0, 80),
-        destinoSlug: String(body.destino || ''),
-        categoria: String(body.categoria || ''),
+        businessName,
+        destinoSlug,
+        categoria,
+        rating: Number.isFinite(rating) && rating > 0 && rating <= 5 ? rating : null,
+        ratings: Math.max(0, Math.floor(Number(body.ratings) || 0)),
+        concorrentes,
+        planoMinimoCents,
       });
+      const d = findDestinoBrasil(destinoSlug);
+      const extras = {
+        link: linkProposta(d?.slug, categoria),
+        assunto: assuntoConvite(businessName, d?.nome || 'sua cidade'),
+        concorrentes,
+      };
       await dispatchAgentTask({
         department: 'Anunciantes e Anúncios',
         triggerType: 'event',
@@ -566,7 +593,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         title: `Convite para ${String(body.businessName || 'parceiro').slice(0, 60)}`,
         input: { destino: body.destino, categoria: body.categoria },
       });
-      sendJson(res, 200, { text });
+      sendJson(res, 200, { text, ...extras });
     } catch (error) {
       console.error('POST invite error:', error);
       sendJson(res, 500, { error: 'Erro ao gerar convite.' });
