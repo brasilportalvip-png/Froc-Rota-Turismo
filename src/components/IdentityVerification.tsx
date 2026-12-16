@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Calendar, CheckCircle2, FileText, Send, Shield, ShieldCheck, UserCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Calendar, Camera, CheckCircle2, FileText, Image as ImageIcon, Send, Shield, ShieldCheck, UserCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { IdentityPublic } from '../types.ts';
 
@@ -25,30 +25,79 @@ export function isValidCpfClient(value: string): boolean {
   return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
 }
 
-/** Reduz a foto no navegador (máx. 1280px, JPEG) para caber no envio e não gastar internet. */
-async function compressImage(file: File): Promise<string> {
+/** Lado maior da foto enviada (px). */
+const LADO_MAX = 1280;
+
+/** Abre a foto já reduzida quando o navegador permite: gasta bem menos memória no celular
+ * (fotos de 12-50 MP abertas inteiras podem fechar a aba e "resetar" o cadastro). */
+async function abrirReduzida(file: File): Promise<{ fonte: CanvasImageSource; w: number; h: number; liberar: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(file, { resizeWidth: LADO_MAX, resizeQuality: 'high', imageOrientation: 'from-image' } as ImageBitmapOptions);
+      if (bmp.width > 0 && bmp.height > 0) return { fonte: bmp, w: bmp.width, h: bmp.height, liberar: () => bmp.close() };
+    } catch {
+      /* navegador antigo: usa o caminho abaixo */
+    }
+  }
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Não foi possível abrir a foto.'));
+      el.onerror = () =>
+        reject(new Error('Não foi possível abrir a foto. Use uma foto JPG ou PNG (fotos HEIC do iPhone: tire pela câmera).'));
       el.src = url;
     });
-    const scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+    return { fonte: img, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height, liberar: () => URL.revokeObjectURL(url) };
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err;
+  }
+}
+
+/** Reduz a foto no navegador (máx. 1280px, JPEG) para caber no envio e não gastar internet. */
+async function compressImage(file: File): Promise<string> {
+  if (file.type && !file.type.startsWith('image/')) throw new Error('Escolha um arquivo de foto (JPG ou PNG).');
+  const { fonte, w, h, liberar } = await abrirReduzida(file);
+  try {
+    const scale = Math.min(1, LADO_MAX / Math.max(w, h));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Navegador sem suporte a fotos.');
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    for (const q of [0.8, 0.7, 0.6, 0.5]) {
+    ctx.drawImage(fonte, 0, 0, canvas.width, canvas.height);
+    for (const q of [0.8, 0.7, 0.6, 0.5, 0.4]) {
       const data = canvas.toDataURL('image/jpeg', q);
       if (data.length < 650_000) return data;
     }
     throw new Error('Foto muito pesada. Tire outra com menos zoom.');
   } finally {
-    URL.revokeObjectURL(url);
+    liberar();
+  }
+}
+
+/** Rascunho do formulário na aba atual: se o celular recarregar a página ao abrir a câmera, nada se perde. */
+const RASCUNHO = 'froc_kyc_rascunho_v1';
+function lerRascunho(): { fullName?: string; cpf?: string; birthDate?: string } {
+  try {
+    return JSON.parse(sessionStorage.getItem(RASCUNHO) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+function salvarRascunho(r: { fullName: string; cpf: string; birthDate: string }) {
+  try {
+    sessionStorage.setItem(RASCUNHO, JSON.stringify(r));
+  } catch {
+    /* sem armazenamento: segue normal */
+  }
+}
+export function apagarRascunhoIdentidade() {
+  try {
+    sessionStorage.removeItem(RASCUNHO);
+  } catch {
+    /* nada */
   }
 }
 
@@ -79,14 +128,22 @@ export const IdentityVerification: React.FC<Props> = ({ purpose = 'para reservar
     requestLogin,
     resendVerificationEmail,
   } = useApp();
-  const [fullName, setFullName] = useState(dbUser?.name || '');
-  const [cpf, setCpf] = useState('');
-  const [birthDate, setBirthDate] = useState('');
+  const [fullName, setFullName] = useState(() => lerRascunho().fullName || dbUser?.name || '');
+  const [cpf, setCpf] = useState(() => formatCpfInput(lerRascunho().cpf || ''));
+  const [birthDate, setBirthDate] = useState(() => lerRascunho().birthDate || '');
   const [docPreview, setDocPreview] = useState<string | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState<'document' | 'selfie' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (fullName || cpf || birthDate) salvarRascunho({ fullName, cpf, birthDate });
+  }, [fullName, cpf, birthDate]);
+
+  useEffect(() => {
+    if (identity?.status === 'approved') apagarRascunhoIdentidade();
+  }, [identity?.status]);
 
   if (!dbUser) {
     return (
@@ -205,6 +262,7 @@ export const IdentityVerification: React.FC<Props> = ({ purpose = 'para reservar
         body: JSON.stringify({ fullName, cpf, birthDate }),
       });
       await refreshProfile();
+      if (res.identity.status !== 'rejected') apagarRascunhoIdentidade();
       if (res.identity.status === 'approved') {
         notify('Identidade verificada! Você já pode continuar.', 'success');
         onApproved?.();
@@ -289,38 +347,74 @@ export const IdentityVerification: React.FC<Props> = ({ purpose = 'para reservar
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         {(
           [
             { kind: 'document' as const, label: 'Foto do documento', hint: 'RG ou CNH, frente com foto', icon: FileText, done: hasDoc, preview: docPreview, capture: 'environment' as const },
             { kind: 'selfie' as const, label: 'Selfie', hint: 'Rosto de frente, boa luz', icon: UserCheck, done: hasSelfie, preview: selfiePreview, capture: 'user' as const },
           ]
         ).map((f) => (
-          <label
+          <div
             key={f.kind}
-            className={`relative flex flex-col items-center justify-center text-center gap-1 p-3 min-h-[120px] rounded-xl border-2 border-dashed cursor-pointer ${
+            data-testid={`foto-${f.kind}`}
+            className={`flex flex-col items-center text-center gap-1.5 p-3 rounded-xl border-2 border-dashed ${
               f.done ? 'border-[#111111] bg-[#39FF14]/10' : 'border-[#111111]/30'
             }`}
           >
             {f.preview ? (
-              <img src={f.preview} alt={f.label} className="w-full h-20 object-cover rounded-lg" />
+              <img src={f.preview} alt={f.label} className="w-full h-24 object-cover rounded-lg" />
             ) : (
-              <f.icon className="w-6 h-6 text-[#111111]" />
+              <f.icon className="w-6 h-6 text-[#111111]" aria-hidden="true" />
             )}
             <span className="text-xs font-bold text-[#111111]">
               {uploading === f.kind ? 'Enviando...' : f.done ? `${f.label} ✓` : f.label}
             </span>
             <span className="text-[10px] text-[#111111]/65">{f.hint}</span>
-            <input
-              type="file"
-              accept="image/*"
-              capture={f.capture}
-              className="sr-only"
-              onChange={(e) => void upload(f.kind, e.target.files?.[0])}
-            />
-          </label>
+            <div className="w-full grid grid-cols-2 gap-1.5 mt-1">
+              <label
+                className={`min-h-[44px] px-2 rounded-lg bg-[#111111] text-[#39FF14] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  uploading ? 'opacity-50 pointer-events-none' : ''
+                }`}
+              >
+                <Camera className="w-4 h-4" aria-hidden="true" /> Tirar foto
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture={f.capture}
+                  className="sr-only"
+                  aria-label={`${f.label}: tirar foto com a câmera`}
+                  onChange={(e) => {
+                    void upload(f.kind, e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <label
+                className={`min-h-[44px] px-2 rounded-lg border-2 border-[#111111] bg-white text-[#111111] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                  uploading ? 'opacity-50 pointer-events-none' : ''
+                }`}
+              >
+                <ImageIcon className="w-4 h-4" aria-hidden="true" /> Galeria / arquivo
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  className="sr-only"
+                  aria-label={`${f.label}: escolher da galeria ou do computador`}
+                  onChange={(e) => {
+                    void upload(f.kind, e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+          </div>
         ))}
       </div>
+
+      <p className="text-[11px] text-[#111111]/70 leading-relaxed" data-testid="dica-memoria">
+        💡 Se o celular fechar a página ao abrir a câmera (aviso de “memória insuficiente”), tire as fotos antes
+        pelo app de câmera do celular e use <strong>Galeria / arquivo</strong>. O que você já digitou fica salvo.
+      </p>
 
       {error && (
         <p role="alert" className="text-xs font-semibold text-[#FF1493]">

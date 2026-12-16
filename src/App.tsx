@@ -115,7 +115,27 @@ function FrocRotaPlatform() {
   } | null>(null);
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiInitialPrompt, setAiInitialPrompt] = useState('');
-  const [showMerchantPortal, setShowMerchantPortal] = useState(false);
+  const [showMerchantPortal, setShowMerchantPortal] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('painel') === 'anunciante';
+    } catch {
+      return false;
+    }
+  });
+  // Com o Painel do Anunciante aberto, o endereço ganha ?painel=anunciante: se o celular recarregar a página
+  // (comum ao abrir a câmera para a selfie/documento), a pessoa volta direto para o cadastro.
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      const tem = url.searchParams.get('painel') === 'anunciante';
+      if (showMerchantPortal && !tem) url.searchParams.set('painel', 'anunciante');
+      else if (!showMerchantPortal && tem) url.searchParams.delete('painel');
+      else return;
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* navegador sem History API */
+    }
+  }, [showMerchantPortal]);
   const [showAccount, setShowAccount] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
