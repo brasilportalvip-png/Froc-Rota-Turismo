@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { categoriaPt } from '../lib/categorias.ts';
 import { Heart, MapPin, Star, Calendar, Navigation, Compass } from 'lucide-react';
 import { Destination, Listing, ReviewItem } from '../types.ts';
 import { useApp } from '../context/AppContext.tsx';
@@ -109,7 +110,7 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
       <div className="w-full max-w-4xl bg-[#FFFFFF] rounded-2xl border-2 border-[#111111] shadow-2xl overflow-hidden my-4 froc-animate-modal">
         <FuturisticModalHeader
           title={destination.name}
-          subtitle={`${destination.region} · ${destination.state} · ${destination.category}`}
+          subtitle={`${destination.region} · ${destination.state} · ${categoriaPt(destination.category)}`}
           icon={<MapPin className="w-5 h-5" />}
           onBack={onClose}
           onClose={onClose}
@@ -129,14 +130,14 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
           )}
           <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#111111]/85 via-black/25 to-transparent" />
           <div className="absolute bottom-5 left-6 right-6 flex flex-wrap items-center justify-between gap-3 text-white">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleFavorite}
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#111111] border border-[#111111] text-xs font-bold"
               >
                 <Heart className={`w-3.5 h-3.5 ${saved ? 'fill-[#FF1493] text-[#FF1493]' : ''}`} />
-                <span>{saved ? 'Salvo' : 'Salvar destino'}</span>
+                <span className="whitespace-nowrap">{saved ? 'Salvo' : 'Salvar destino'}</span>
               </button>
               <a
                 href={`https://www.google.com/maps/search/?api=1&query=${destination.lat},${destination.lng}`}
@@ -145,7 +146,7 @@ export const DestinationDetailModal: React.FC<DestinationDetailModalProps> = ({
                 className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl froc-btn-neon text-xs font-extrabold"
               >
                 <Navigation className="w-3.5 h-3.5" />
-                <span>Abrir no Mapa</span>
+                <span className="whitespace-nowrap">Abrir no Mapa</span>
               </a>
               <BlocoSeguro nome="botao-froc-x">
                 <BotaoFrocX

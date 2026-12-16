@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CATEGORIA_PT } from './lib/categorias.ts';
 import { EMPRESA_SITE } from './lib/empresa.ts';
 import { Compass, MessageSquare, Search, ShieldCheck, Sparkles, Star } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
@@ -36,16 +37,7 @@ import {
 // Indique e Ganhe: quem chega por um link ?indica=XXXX tem o código guardado no aparelho (60 dias).
 if (typeof window !== 'undefined') capturarCodigoDaUrl();
 
-const CATEGORIA_PT: Record<string, string> = {
-  praia: 'Praia',
-  ilha: 'Ilha',
-  cachoeira: 'Cachoeira',
-  parque: 'Parque',
-  historico: 'Histórico',
-  serra: 'Serra',
-  cidade: 'Cidade',
-  ecoturismo: 'Ecoturismo',
-};
+
 
 // Code splitting for modals & heavy dashboards
 const DestinationDetailModal = React.lazy(importComRecarga(() =>
