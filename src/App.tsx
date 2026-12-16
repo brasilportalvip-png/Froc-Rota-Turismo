@@ -532,9 +532,10 @@ function FrocRotaPlatform() {
               <button
                 type="button"
                 onClick={() => setShowAccount(true)}
-                className="min-h-[42px] px-4 py-2 rounded-xl froc-btn-neon text-xs font-extrabold whitespace-nowrap shrink-0"
+                aria-label="Minhas Viagens"
+                className="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl froc-btn-neon text-xs font-extrabold whitespace-nowrap shrink-0"
               >
-                ✈️ Minhas Viagens
+                ✈️ <span className="hidden min-[420px]:inline">Minhas </span>Viagens
               </button>
             ) : (
               <button
