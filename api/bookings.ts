@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { lanceComissaoBps } from './_lib/leilao.js';
 import { adminDb } from './_lib/firebase-admin.js';
 import { dispatchAgentTask } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
@@ -19,6 +18,7 @@ import {
 import { getAppBaseUrl } from './_lib/oauth.js';
 import {
   calculateCommissionSplit,
+  COMISSAO_RESERVA_BPS,
   createMercadoPagoPreference,
   PRAZO_PAGAMENTO_MIN,
   refundMercadoPagoPayment,
@@ -315,13 +315,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         if (!merchantSnap.exists) {
           throw new Error('LISTING_UNAVAILABLE');
         }
-        const merchant = merchantSnap.data() as MerchantLike & { id: number; planId: number; commissionBidBps?: number };
+        const merchant = merchantSnap.data() as MerchantLike & { id: number; planId: number };
         // Regra do dono: só vende parceiro verificado + plano pago em dia + Mercado Pago conectado.
         if (merchantBlockers(merchant).length > 0) {
           throw new Error('LISTING_UNAVAILABLE');
         }
-        // Comissão = lance do anunciante no leilão (14% a 25%).
-        const plan = { commissionBps: lanceComissaoBps(merchant.commissionBidBps) };
+        // Regra do dono (dez/2026): SEM comissão por reserva. O anunciante paga só o plano mensal;
+        // o valor da reserva vai inteiro para a conta Mercado Pago dele (menos as taxas do próprio Mercado Pago).
+        const plan = { commissionBps: COMISSAO_RESERVA_BPS };
 
         // Mesmo preço que o cliente vê: horário com preço próprio > preço promocional > preço normal.
         let unitPriceCents = listing.promoPriceCents && listing.promoPriceCents > 0 ? listing.promoPriceCents : listing.priceCents;

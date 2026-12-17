@@ -27,7 +27,8 @@ test('Convite do Radar: completo, persuasivo e verdadeiro (link, logo na prévia
   assert.match(t, /WhatsApp, telefone e link do seu site/);
   assert.match(t, /até 10 fotos e 3 vídeos/);
   assert.match(t, /direto na sua conta Mercado Pago/);
-  assert.match(t, /14% a 25%/);
+  assert.match(t, /\*Sem comissão\*: você paga só o plano/);
+  assert.doesNotMatch(t, /14% a 25%|leilão/i);
   assert.match(t, /R\$ 100 por mês/);
   assert.match(t, /sem fidelidade/);
   assert.match(t, /\?\n\nSe preferir não receber mensagens, é só responder SAIR\.$/);

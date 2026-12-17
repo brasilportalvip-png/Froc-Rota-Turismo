@@ -2,43 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { analisarLeilao, lanceComissaoBps, ordemDoLeilao, COMISSAO_MIN_BPS, COMISSAO_MAX_BPS } from '../api/_lib/leilao.ts';
 import { isPlanActive } from '../api/_lib/merchant-status.ts';
 import { normalizeDuffelOffers, isoDurationMin } from '../api/_lib/duffel.ts';
 import { FlightOffers, resumoEscalas, duracao, textoDaOferta } from '../src/components/FlightOffers.tsx';
-
-test('Leilão: lance vale de 14% a 25% (sem lance = 14%), em passos de 0,5%', () => {
-  assert.equal(lanceComissaoBps(undefined), COMISSAO_MIN_BPS);
-  assert.equal(lanceComissaoBps(900), 1400);
-  assert.equal(lanceComissaoBps(9000), COMISSAO_MAX_BPS);
-  assert.equal(lanceComissaoBps(1730), 1750);
-});
-
-test('Leilão: posição e sugestão da IA para chegar ao topo', () => {
-  const r = analisarLeilao(1, 1400, [
-    { merchantId: 2, bidBps: 1800 },
-    { merchantId: 3, bidBps: 1600 },
-    { merchantId: 4, bidBps: 1500 },
-  ]);
-  assert.equal(r.posicao, 4);
-  assert.equal(r.total, 4);
-  assert.equal(r.sugestaoTopoBps, 1850);
-  assert.equal(r.sugestaoTop3Bps, 1550);
-  assert.match(r.dica, /18,5%|18.5%/);
-  const sozinho = analisarLeilao(1, 1400, []);
-  assert.equal(sozinho.posicao, 1);
-  const lider = analisarLeilao(1, 2000, [{ merchantId: 2, bidBps: 1800 }]);
-  assert.equal(lider.posicao, 1);
-});
-
-test('Leilão: vitrine põe destaque pago, depois maior lance, depois nota', () => {
-  const lista = [
-    { id: 'a', bidBps: 1400, ratingAvg: 5 },
-    { id: 'b', bidBps: 2500, ratingAvg: 3 },
-    { id: 'c', bidBps: 1400, ratingAvg: 4, isFeatured: true },
-  ];
-  assert.deepEqual([...lista].sort(ordemDoLeilao).map((x) => x.id), ['c', 'b', 'a']);
-});
 
 test('Plano com cobrança automática tem 4 dias de folga; cancelado não tem', () => {
   const agora = Date.parse('2026-11-26T12:00:00Z');
