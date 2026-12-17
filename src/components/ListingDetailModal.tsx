@@ -6,6 +6,7 @@ import { formatMoney } from '../i18n/translations.ts';
 import { BotaoFrocX } from './BotaoFrocX.tsx';
 import { ResilientImage } from './ResilientImage.tsx';
 import { FuturisticModalHeader } from './DesignSystem.tsx';
+import { BotoesContato, GaleriaAnuncio, ReelsAnuncio } from './AnuncioMidiaContato.tsx';
 
 interface ListingDetailModalProps {
   listing: Listing;
@@ -153,6 +154,16 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
                 <span>{Number(listing.reviewCount) > 0 && Number(listing.ratingAvg) > 0 ? Number(listing.ratingAvg).toFixed(2) : 'Novo'}</span>
               </div>
             </div>
+
+            <BotoesContato
+              titulo={listing.title}
+              whatsapp={listing.whatsapp}
+              contactPhone={listing.contactPhone}
+              externalUrl={listing.externalUrl}
+            />
+
+            <GaleriaAnuncio fotos={listing.galleryJson} titulo={listing.title} />
+            <ReelsAnuncio videos={listing.videosJson} />
 
             <div>
               <h3 className="text-base font-semibold text-[#111111]">Descrição completa</h3>

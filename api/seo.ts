@@ -4,8 +4,7 @@ import { adminDb } from './_lib/firebase-admin.js';
 import { ApiRequest, ApiResponse, getQuery } from './_lib/http.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { EMPRESA, emailContato } from './_lib/empresa.js';
-import { CAT_MODULO, CAT_PLURAL, MODULO_AREA } from './_lib/prospects.js';
-import { contarConcorrentes } from './_lib/prospects-db.js';
+import { CAT_PLURAL } from './_lib/prospects.js';
 import {
   clip,
   contactLine,
@@ -332,7 +331,7 @@ ${seeded?.bestSeason ? `<h2>Quando ir</h2><p>${escapeHtml(seeded.bestSeason)}</p
               : `O aeroporto mais usado para chegar a ${escapeHtml(d.nome)} tem o código ${escapeHtml(d.aeroporto)}. Compare passagens e horários na Froc Rota e, se preferir, peça ao concierge um roteiro completo com transfer.`
           }</p>
 <h2>Ofertas de parceiros em ${escapeHtml(d.nome)}</h2>
-${offers.length ? listingCards(offers) : `<p>Ainda não há parceiros publicados aqui. Seja o primeiro a anunciar em ${escapeHtml(d.nome)} e apareça para quem está planejando a viagem.</p>`}
+${offers.length ? listingCards(offers) : `<p>Tem um negócio de turismo em ${escapeHtml(d.nome)}? <a href="/anuncie">Anuncie na Froc Rota</a> e apareça para quem está planejando a viagem.</p>`}
 ${related.length ? `<h2>Leia antes de ir</h2>${postCards(related)}` : ''}
 ${
   near.length
@@ -535,14 +534,11 @@ ${
       const convDest = findDestinoBrasil(String(q.d || '').toLowerCase());
       const convCat = CAT_PLURAL[String(q.c || '')] ? String(q.c) : '';
       const convArea = convCat ? CAT_PLURAL[convCat] : 'turismo';
-      const convConc = convDest && convCat ? await contarConcorrentes(convDest.slug, convCat) : null;
       const conviteHtml = convDest
         ? `<div class="card gold convite"><img src="/logo-froc-rota.png" alt="Froc Rota Turismo" width="112" height="123"><div><span class="k">Convite especial</span><h2>${escapeHtml(
             `${convArea[0].toUpperCase()}${convArea.slice(1)} em ${convDest.nome}: sua vitrine na Froc Rota`
           )}</h2><p>${escapeHtml(
-            convConc === 0
-              ? `Hoje ainda não há nenhum anúncio de ${MODULO_AREA[CAT_MODULO[convCat]]} em ${convDest.nome} no site. Quem entra primeiro ocupa o topo da vitrine da cidade.`
-              : `Turistas que planejam ${convDest.nome} encontram aqui o guia da cidade, o jornal de viagem e as sugestões da nossa IA. Seu negócio pode estar exatamente onde a decisão acontece.`
+            `Turistas que planejam ${convDest.nome} encontram aqui o guia da cidade, o jornal de viagem e as sugestões da nossa IA. Seu negócio pode estar exatamente onde a decisão acontece.`
           )}</p></div></div>`
         : `<div class="card gold convite"><img src="/logo-froc-rota.png" alt="Froc Rota Turismo" width="112" height="123"><div><span class="k">Para negócios de turismo</span><h2>A vitrine do turismo brasileiro</h2><p>Guia de ${DESTINOS_BRASIL.length} destinos, jornal de viagem e uma IA que indica parceiros para quem já está planejando a viagem.</p></div></div>`;
       const plans = (await adminDb.collection('merchant_plans').where('active', '==', true).get()).docs

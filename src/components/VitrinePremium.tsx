@@ -148,7 +148,7 @@ export const VitrinePremium: React.FC<Props> = ({ listings, onOpenListing, onAdv
 
           {ordered.length === 0 && (
             <p className="text-sm text-white/75">
-              Ainda não há anúncios nesta categoria. Seja o primeiro e saia na frente.
+              Os anúncios desta categoria aparecem aqui.
             </p>
           )}
         </div>
