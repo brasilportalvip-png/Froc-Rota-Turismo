@@ -4,7 +4,7 @@ import { adminAuth, adminDb } from './_lib/firebase-admin.js';
 import { agentVerifyMerchant } from './_lib/agent-jobs.js';
 import { assuntoConvite, buildPartnerInvite, linkProposta } from './_lib/prospects.js';
 import { findDestinoBrasil } from './_lib/brasil-destinos.js';
-import { contarConcorrentes, menorPlanoPagoCents } from './_lib/prospects-db.js';
+import { menorPlanoPagoCents } from './_lib/prospects-db.js';
 import { dispatchAgentTask, ensure200AgentsSeeded } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { requireAdminContext } from './_lib/auth.js';
@@ -565,10 +565,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }>(req);
       const destinoSlug = String(body.destino || '').slice(0, 60);
       const categoria = String(body.categoria || '').slice(0, 30);
-      const [concorrentes, planoMinimoCents] = await Promise.all([
-        contarConcorrentes(destinoSlug, categoria),
-        menorPlanoPagoCents(),
-      ]);
+      const planoMinimoCents = await menorPlanoPagoCents();
       const rating = Number(body.rating);
       const businessName = String(body.businessName || '').slice(0, 80);
       const text = await buildPartnerInvite({
@@ -577,14 +574,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         categoria,
         rating: Number.isFinite(rating) && rating > 0 && rating <= 5 ? rating : null,
         ratings: Math.max(0, Math.floor(Number(body.ratings) || 0)),
-        concorrentes,
         planoMinimoCents,
       });
       const d = findDestinoBrasil(destinoSlug);
       const extras = {
         link: linkProposta(d?.slug, categoria),
         assunto: assuntoConvite(businessName, d?.nome || 'sua cidade'),
-        concorrentes,
       };
       await dispatchAgentTask({
         department: 'Anunciantes e Anúncios',

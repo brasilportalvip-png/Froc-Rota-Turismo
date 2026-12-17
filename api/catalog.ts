@@ -552,6 +552,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // GET /api/fotos/anuncio/<id>.jpg — foto enviada pelo anunciante (guardada no site). Cache longo na CDN:
+  // a foto nunca muda (cada envio ganha um endereço novo), então quase não gera leitura no banco.
+  const fotoAnuncioMatch = route.match(/^\/fotos\/anuncio\/([A-Za-z0-9]{16,40})\.jpg$/);
+  if ((req.method === 'GET' || req.method === 'HEAD') && fotoAnuncioMatch) {
+    try {
+      const snap = await adminDb.collection('listing_media').doc(fotoAnuncioMatch[1]).get();
+      const foto = snap.exists ? (snap.data() as { mime?: string; data?: string }) : null;
+      if (!foto?.data) {
+        sendJson(res, 404, { error: 'Foto não encontrada.' });
+        return;
+      }
+      const buf = Buffer.from(foto.data, 'base64');
+      res.statusCode = 200;
+      res.setHeader('Content-Type', foto.mime === 'image/webp' ? 'image/webp' : 'image/jpeg');
+      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.end(req.method === 'HEAD' ? undefined : buf);
+    } catch (error) {
+      console.error('GET /api/fotos/anuncio error:', error);
+      sendJson(res, 500, { error: 'Erro ao carregar a foto.' });
+    }
+    return;
+  }
+
   if (req.method === 'GET' && route === '/foto') {
     if (!checkRateLimit(req, res, 'catalog:foto', 60, 60000)) return;
     const pedido = String(query.d || '').toLowerCase();

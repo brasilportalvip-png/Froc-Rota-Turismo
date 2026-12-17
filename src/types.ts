@@ -100,6 +100,10 @@ export interface Listing {
   amenitiesJson: string[];
   galleryJson?: string[];
   videosJson?: string[];
+  /** Contato que vira botão no anúncio. */
+  whatsapp?: string | null;
+  contactPhone?: string | null;
+  externalUrl?: string | null;
   googlePlaceId?: string | null;
   menuOrScheduleJson: Array<{ label: string; detail: string; price?: string }>;
   cancellationPolicy: string;

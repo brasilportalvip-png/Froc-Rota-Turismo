@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { CamposContato, CamposVideos, GaleriaFotos, type ContatoAnuncio } from './AnuncioMidiaContato.tsx';
+import { formatarTelefoneBR } from '../../api/_lib/anuncio-midia.ts';
 import {
   CalendarPlus,
   Check,
@@ -149,8 +151,13 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
   const [editPriceBrl, setEditPriceBrl] = useState('');
   const [editPromoBrl, setEditPromoBrl] = useState('');
   const [editPromoLabel, setEditPromoLabel] = useState('');
-  const [editGalleryInput, setEditGalleryInput] = useState('');
-  const [editVideosInput, setEditVideosInput] = useState('');
+  const [editFotos, setEditFotos] = useState<string[]>([]);
+  const [editVideos, setEditVideos] = useState<string[]>([]);
+  const [editContato, setEditContato] = useState<ContatoAnuncio>({ whatsapp: '', contactPhone: '', externalUrl: '' });
+  // Novo anúncio: contato, fotos e vídeos
+  const [novoContato, setNovoContato] = useState<ContatoAnuncio>({ whatsapp: '', contactPhone: '', externalUrl: '' });
+  const [novasFotos, setNovasFotos] = useState<string[]>([]);
+  const [novosVideos, setNovosVideos] = useState<string[]>([]);
 
   const [slotListingId, setSlotListingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -300,6 +307,9 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
           address,
           cancellationPolicy,
           amenities: ['Atendimento verificado Froc Rota'],
+          ...novoContato,
+          galleryUrls: novasFotos,
+          videoUrls: novosVideos.map((v) => v.trim()).filter(Boolean),
         }),
       });
       notify(
@@ -310,6 +320,9 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
       setSummary('');
       setDescription('');
       setAddress('');
+      setNovoContato({ whatsapp: '', contactPhone: '', externalUrl: '' });
+      setNovasFotos([]);
+      setNovosVideos([]);
       setTab('overview');
       await loadPortal();
       onListingCreated();
@@ -325,8 +338,13 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
     setEditPriceBrl(String(Math.round(l.priceCents / 100)));
     setEditPromoBrl(l.promoPriceCents ? String(Math.round(l.promoPriceCents / 100)) : '');
     setEditPromoLabel(l.promoLabel || '');
-    setEditGalleryInput((l.galleryJson || []).join('\n'));
-    setEditVideosInput((l.videosJson || []).join('\n'));
+    setEditFotos((l.galleryJson || []).filter(Boolean));
+    setEditVideos((l.videosJson || []).filter(Boolean));
+    setEditContato({
+      whatsapp: l.whatsapp ? formatarTelefoneBR(l.whatsapp) : '',
+      contactPhone: l.contactPhone ? formatarTelefoneBR(l.contactPhone) : '',
+      externalUrl: l.externalUrl || '',
+    });
   };
 
   const handleSaveEditListing = async (e: React.FormEvent) => {
@@ -341,14 +359,9 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
           priceBrl: Number(editPriceBrl),
           promoPriceBrl: editPromoBrl.trim() ? Number(editPromoBrl) : null,
           promoLabel: editPromoLabel.trim() || null,
-          galleryUrls: editGalleryInput
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          videoUrls: editVideosInput
-            .split('\n')
-            .map((s) => s.trim())
-            .filter(Boolean),
+          ...editContato,
+          galleryUrls: editFotos,
+          videoUrls: editVideos.map((v) => v.trim()).filter(Boolean),
         }),
       });
       notify('Anúncio e galeria atualizados!', 'success');
@@ -1068,6 +1081,10 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#111111]/15 text-sm"
                   />
 
+                  <GaleriaFotos fotos={novasFotos} onChange={setNovasFotos} />
+                  <CamposVideos videos={novosVideos} onChange={setNovosVideos} prefixoId="novo" />
+                  <CamposContato valor={novoContato} onChange={setNovoContato} prefixoId="novo" />
+
                   <button
                     type="submit"
                     className="px-6 py-3 rounded-lg bg-[#111111] text-[#39FF14] text-sm font-semibold hover:bg-[#111111]/90"
@@ -1508,28 +1525,9 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">
-                Galeria de Fotos (1 URL HTTPS ou /src/assets/images/ por linha)
-              </label>
-              <textarea
-                rows={2}
-                value={editGalleryInput}
-                onChange={(e) => setEditGalleryInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold mb-1">
-                Vídeos promocionais (1 URL HTTPS por linha)
-              </label>
-              <textarea
-                rows={2}
-                value={editVideosInput}
-                onChange={(e) => setEditVideosInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-[#111111]/15 text-xs"
-              />
-            </div>
+            <GaleriaFotos fotos={editFotos} onChange={setEditFotos} />
+            <CamposVideos videos={editVideos} onChange={setEditVideos} prefixoId="editar" />
+            <CamposContato valor={editContato} onChange={setEditContato} prefixoId="editar" />
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"

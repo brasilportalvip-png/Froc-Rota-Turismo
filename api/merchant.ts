@@ -20,7 +20,6 @@ import {
   getQuery,
   getRoutePath,
   parseJsonBody,
-  sanitizeAssetOrSafeHttpUrl,
   sendHtml,
   sendJson,
 } from './_lib/http.js';
@@ -36,6 +35,7 @@ import {
 } from './_lib/oauth.js';
 import { dataValida, hojeBrasil, reservaSeguraVaga } from './_lib/reservas.js';
 import { ensureSeeded } from './_lib/seed.js';
+import { limparGaleria, limparVideos, lerContato, lerFotoEnviada, MAX_FOTOS, motivoVideoInvalido, PREFIXO_FOTO_ANUNCIO } from './_lib/anuncio-midia.js';
 
 interface MerchantDoc {
   id: number;
@@ -76,6 +76,10 @@ interface PlanDoc {
 
 interface ListingDoc {
   id: number;
+  coverImage?: string;
+  whatsapp?: string | null;
+  contactPhone?: string | null;
+  externalUrl?: string | null;
   merchantId: number;
   destinationId: number;
   moduleType: string;
@@ -531,6 +535,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         cancellationPolicy?: string;
         amenities?: string[];
         coverImage?: string;
+        whatsapp?: string;
+        contactPhone?: string;
+        externalUrl?: string;
+        galleryUrls?: string[];
+        videoUrls?: string[];
       }>(req);
 
       const {
@@ -553,6 +562,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Dados obrigatórios do anúncio ausentes.' });
         return;
       }
+      const contato = lerContato(body as Record<string, unknown>);
+      if (!contato.ok) {
+        sendJson(res, 400, { error: contato.erro });
+        return;
+      }
+      const videosNovos = limparVideos(body.videoUrls);
+      if (videosNovos.invalidos.length) {
+        sendJson(res, 400, { error: `Vídeo não reconhecido: ${videosNovos.invalidos[0]}. ${motivoVideoInvalido(videosNovos.invalidos[0])}` });
+        return;
+      }
+      const galeriaNova = limparGaleria(body.galleryUrls);
       const precoCentavos = Math.round(Number(priceBrl) * 100);
       if (!Number.isFinite(precoCentavos) || precoCentavos < 1000 || precoCentavos > 10000000) {
         sendJson(res, 400, { error: 'Informe um preço entre R$ 10,00 e R$ 100.000,00.' });
@@ -584,10 +604,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         '-' +
         crypto.randomBytes(2).toString('hex');
 
+      // Capa = 1ª foto da galeria enviada pelo anunciante (senão, a foto do destino).
       const safeCover =
-        typeof coverImage === 'string' && coverImage.startsWith('/src/assets/images/')
-          ? coverImage
-          : dest.coverImage;
+        galeriaNova[0] ??
+        (typeof coverImage === 'string' && coverImage.startsWith('/src/assets/images/') ? coverImage : dest.coverImage);
 
       const id = await nextSeqId('listings');
       const cap = Math.max(1, Math.min(200, Number(capacity) || 8));
@@ -614,8 +634,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         lat: dest.lat + (Math.random() - 0.5) * 0.02,
         lng: dest.lng + (Math.random() - 0.5) * 0.02,
         amenitiesJson: Array.isArray(amenities) ? amenities.map(String).slice(0, 12) : [],
-        galleryJson: [],
-        videosJson: [],
+        galleryJson: galeriaNova,
+        videosJson: videosNovos.videos,
+        whatsapp: contato.whatsapp || null,
+        contactPhone: contato.contactPhone || null,
+        externalUrl: contato.externalUrl || null,
         googlePlaceId: null,
         menuOrScheduleJson: [],
         cancellationPolicy: String(
@@ -704,20 +727,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         googlePlaceId,
       } = body;
 
-      const safeGallery = Array.isArray(galleryUrls)
-        ? galleryUrls
-            .map(String)
-            .map(sanitizeAssetOrSafeHttpUrl)
-            .filter((x): x is string => Boolean(x))
-            .slice(0, 12)
-        : existing.galleryJson ?? [];
-      const safeVideos = Array.isArray(videoUrls)
-        ? videoUrls
-            .map(String)
-            .map(sanitizeAssetOrSafeHttpUrl)
-            .filter((x): x is string => Boolean(x))
-            .slice(0, 6)
-        : existing.videosJson ?? [];
+      const contato = lerContato(body);
+      if (!contato.ok) {
+        sendJson(res, 400, { error: contato.erro });
+        return;
+      }
+      const safeGallery = Array.isArray(galleryUrls) ? limparGaleria(galleryUrls) : existing.galleryJson ?? [];
+      let safeVideos = existing.videosJson ?? [];
+      if (Array.isArray(videoUrls)) {
+        const v = limparVideos(videoUrls);
+        if (v.invalidos.length) {
+          sendJson(res, 400, { error: `Vídeo não reconhecido: ${v.invalidos[0]}. ${motivoVideoInvalido(v.invalidos[0])}` });
+          return;
+        }
+        safeVideos = v.videos;
+      }
 
       // Mesmo piso de preço da criação (R$ 10) e promoção sempre menor que o preço normal.
       const novoPreco =
@@ -763,6 +787,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             : existing.cancellationPolicy,
         galleryJson: safeGallery,
         videosJson: safeVideos,
+        // Capa = 1ª foto da galeria; sem fotos, volta à capa anterior (ou à foto do destino).
+        coverImage:
+          safeGallery[0] ??
+          (String(existing.coverImage || '').startsWith(PREFIXO_FOTO_ANUNCIO) ? '' : existing.coverImage || ''),
+        whatsapp: contato.whatsapp === undefined ? existing.whatsapp ?? null : contato.whatsapp || null,
+        contactPhone: contato.contactPhone === undefined ? existing.contactPhone ?? null : contato.contactPhone || null,
+        externalUrl: contato.externalUrl === undefined ? existing.externalUrl ?? null : contato.externalUrl || null,
         googlePlaceId:
           typeof googlePlaceId === 'string'
             ? googlePlaceId.trim().slice(0, 120) || null
@@ -788,6 +819,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     } catch (error) {
       console.error('PATCH /api/merchant/listings/:id error:', error);
       sendJson(res, 500, { error: 'Erro ao atualizar anúncio.' });
+    }
+    return;
+  }
+
+  // POST /api/merchant/fotos — foto da galeria do anúncio (já reduzida no aparelho). Devolve o endereço público.
+  if (req.method === 'POST' && route === '/merchant/fotos') {
+    if (!checkRateLimit(req, res, 'merchant:fotos', 60, 3600000)) return;
+    try {
+      const merchant = await findUserMerchant();
+      if (!merchant) {
+        sendJson(res, 403, { error: 'Cadastre sua empresa antes de enviar fotos.' });
+        return;
+      }
+      const body = await parseJsonBody<{ image?: string }>(req);
+      const foto = lerFotoEnviada(body.image);
+      if (!foto) {
+        sendJson(res, 400, { error: 'Foto inválida ou muito pesada. Escolha uma foto JPG ou PNG.' });
+        return;
+      }
+      const id = crypto.randomBytes(12).toString('hex');
+      await adminDb.collection('listing_media').doc(id).set({
+        id,
+        merchantId: merchant.id,
+        mime: foto.mime,
+        data: foto.data,
+        createdAt: new Date().toISOString(),
+      });
+      sendJson(res, 201, { url: `${PREFIXO_FOTO_ANUNCIO}${id}.jpg`, max: MAX_FOTOS });
+    } catch (error) {
+      console.error('POST /api/merchant/fotos error:', error);
+      sendJson(res, 500, { error: 'Não foi possível guardar a foto. Tente de novo.' });
     }
     return;
   }

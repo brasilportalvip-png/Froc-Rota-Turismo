@@ -4,7 +4,6 @@ import {
   aberturaValida,
   assuntoConvite,
   fallbackInvite,
-  fraseConcorrencia,
   linkProposta,
   montarConvite,
 } from '../api/_lib/prospects.ts';
@@ -20,31 +19,28 @@ test('Convite do Radar: completo, persuasivo e verdadeiro (link, logo na prévia
     categoria: 'barco',
     rating: 4.8,
     ratings: 312,
-    concorrentes: 0,
     planoMinimoCents: 10000,
   });
   assert.match(t, /^Olá, \*Escuna Sol\*!/);
   assert.match(t, /nota 4,8 com 312 avaliações/);
   assert.match(t, /https:\/\/froc-rota-turismo\.vercel\.app\/anuncie\?d=paraty&c=barco&ref=radar/);
-  assert.match(t, /não há nenhum anúncio de passeios e experiências em Paraty/);
+  assert.match(t, /WhatsApp, telefone e link do seu site/);
+  assert.match(t, /até 10 fotos e 3 vídeos/);
   assert.match(t, /direto na sua conta Mercado Pago/);
   assert.match(t, /14% a 25%/);
   assert.match(t, /R\$ 100 por mês/);
   assert.match(t, /sem fidelidade/);
   assert.match(t, /\?\n\nSe preferir não receber mensagens, é só responder SAIR\.$/);
-  assert.equal((t.match(/✅/g) || []).length, 6);
+  assert.equal((t.match(/✅/g) || []).length, 8);
   assert.doesNotMatch(t, PROIBIDO);
 });
 
-test('Convite: escassez só quando é verdade; nota baixa ou poucas avaliações não aparecem', () => {
-  const com3 = montarConvite({ businessName: 'X', destino: 'Bonito', destinoSlug: 'bonito', categoria: 'pousada', concorrentes: 3, rating: 3.2, ratings: 40 });
-  assert.match(com3, /Já há 3 anúncios de hospedagens em Bonito/);
-  assert.doesNotMatch(com3, /não há nenhum/);
-  assert.doesNotMatch(com3, /nota 3,2/);
-  const semDado = montarConvite({ businessName: 'X', destino: 'Bonito', categoria: 'pousada', concorrentes: null, rating: 5, ratings: 2 });
-  assert.doesNotMatch(semDado, /📍/);
+test('Convite nunca fala em ser o primeiro a anunciar nem conta concorrentes; nota baixa não aparece', () => {
+  const t = montarConvite({ businessName: 'X', destino: 'Bonito', destinoSlug: 'bonito', categoria: 'pousada', rating: 3.2, ratings: 40 });
+  assert.doesNotMatch(t, /seja o primeiro|primeir[oa] a anunciar|entra primeiro|não há nenhum|nenhum anúncio|📍|Já há \d/i);
+  assert.doesNotMatch(t, /nota 3,2/);
+  const semDado = montarConvite({ businessName: 'X', destino: 'Bonito', categoria: 'pousada', rating: 5, ratings: 2 });
   assert.doesNotMatch(semDado, /nota 5/);
-  assert.equal(fraseConcorrencia(1, 'restaurante', 'Ouro Preto'), '📍 Já há 1 anúncio de restaurantes em Ouro Preto. O topo é decidido no leilão de comissão e ainda está em disputa.');
 });
 
 test('Convite padrão (compatibilidade) e plano mínimo vindo do banco', () => {

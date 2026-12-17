@@ -49,8 +49,6 @@ export interface DadosConvite {
   /** Nota e nº de avaliações no Google (mostrados ao dono do negócio: personaliza e é verdade). */
   rating?: number | null;
   ratings?: number;
-  /** Anúncios ativos da mesma área no destino (null = não foi possível contar: a frase de concorrência some). */
-  concorrentes?: number | null;
   /** Menor plano pago, em centavos. */
   planoMinimoCents?: number | null;
   /** Abertura personalizada escrita pela IA (opcional). */
@@ -71,25 +69,6 @@ function reais(cents: number): string {
   return Number.isInteger(v) ? `R$ ${v}` : `R$ ${v.toFixed(2).replace('.', ',')}`;
 }
 
-/** Frase de escassez SEMPRE verdadeira: só fala em "vitrine livre" quando a contagem real é zero. */
-/** A contagem é por tipo de anúncio do site (passeio de barco conta junto com os demais passeios): o texto diz isso. */
-export const MODULO_AREA: Record<string, string> = {
-  experience: 'passeios e experiências',
-  accommodation: 'hospedagens',
-  gastronomy: 'restaurantes',
-};
-
-export function fraseConcorrencia(concorrentes: number | null | undefined, categoria: string, destino: string): string {
-  const area = MODULO_AREA[CAT_MODULO[categoria]] || 'turismo';
-  if (concorrentes === 0) {
-    return `📍 Hoje ainda *não há nenhum anúncio de ${area} em ${destino}* no site. Quem entra primeiro ocupa o topo da vitrine da cidade.`;
-  }
-  if (typeof concorrentes === 'number' && concorrentes > 0) {
-    return `📍 Já há ${concorrentes} ${concorrentes === 1 ? 'anúncio' : 'anúncios'} de ${area} em ${destino}. O topo é decidido no leilão de comissão e ainda está em disputa.`;
-  }
-  return '';
-}
-
 /** Convite completo (WhatsApp/e-mail). Formatação do WhatsApp: *negrito*. */
 export function montarConvite(d: DadosConvite): string {
   const nome = (d.businessName || '').trim();
@@ -102,16 +81,16 @@ export function montarConvite(d: DadosConvite): string {
       ? `Encontrei vocês no Google Maps: nota ${d.rating!.toFixed(1).replace('.', ',')} com ${d.ratings} avaliações. Negócio bem avaliado assim merece ser encontrado por mais turistas, e é por isso que estou escrevendo.`
       : `Encontrei vocês no Google Maps procurando os melhores negócios de ${CAT_LABEL[d.categoria] || 'turismo'} em ${destino}, e quero fazer um convite especial.`);
   const plano = reais(d.planoMinimoCents && d.planoMinimoCents > 0 ? d.planoMinimoCents : 10000);
-  const escassez = fraseConcorrencia(d.concorrentes, d.categoria, destino);
   const partes = [
     ola,
     abertura,
     `Sou da *Froc Rota Turismo* 🧭, a vitrine do turismo brasileiro: ${DESTINOS_BRASIL.length} destinos, guia completo de cada cidade, jornal de viagem e uma inteligência artificial que indica passeios, hospedagens e restaurantes para quem *já está planejando a viagem* para ${destino}.`,
-    escassez,
     [
       `*O que ${nome || 'o seu negócio'} ganha anunciando:*`,
       '✅ Página própria da sua oferta, feita para aparecer no Google',
       `✅ Nossa IA indica você para quem pesquisa ${destino}`,
+      '✅ Botões de *WhatsApp, telefone e link do seu site* no anúncio',
+      '✅ Galeria com até 10 fotos e 3 vídeos (reels)',
       '✅ Reserva on-line com o dinheiro *direto na sua conta Mercado Pago*',
       '✅ Clientes com identidade verificada: menos golpe, menos calote',
       '✅ Textos e campanhas prontos pela Central de Marketing com IA',
@@ -150,7 +129,6 @@ export async function buildPartnerInvite(p: {
   categoria: string;
   rating?: number | null;
   ratings?: number;
-  concorrentes?: number | null;
   planoMinimoCents?: number | null;
 }): Promise<string> {
   const d = findDestinoBrasil(p.destinoSlug);
@@ -161,7 +139,6 @@ export async function buildPartnerInvite(p: {
     categoria: p.categoria,
     rating: p.rating,
     ratings: p.ratings,
-    concorrentes: p.concorrentes,
     planoMinimoCents: p.planoMinimoCents,
   };
   if (resolveGeminiKeySlots().length === 0) return montarConvite(dados);
