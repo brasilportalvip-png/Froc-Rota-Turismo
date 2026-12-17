@@ -1,4 +1,5 @@
 import { DESTINOS_BRASIL, detectDestinos } from './_lib/brasil-destinos.js';
+import { ordemDaVitrine } from './_lib/vitrine.js';
 import { ehParceiroReal } from './_lib/parceiro-real.js';
 import { fotoDoDestino, fotosDoCarrossel, fotosDosDestinos, TODOS_OS_SLUGS, trocarPorFotosReais } from './_lib/fotos.js';
 import { adminDb } from './_lib/firebase-admin.js';
@@ -23,7 +24,6 @@ import { calcularComissaoCents, INDICACAO_DIAS_LIBERACAO } from './_lib/indicaca
 import { ensureSeeded } from './_lib/seed.js';
 import { getTravelIntegrationsStatus, precosDosDiasVizinhos, publicFlightResult, searchLiveFlightsIfConfigured } from './_lib/travel.js';
 import { semaforoPrecos } from './_lib/aeroportos.js';
-import { lanceComissaoBps, ordemDoLeilao } from './_lib/leilao.js';
 import { linksBookingDoDestino, bookingCjConfigurado } from './_lib/booking-cj.js';
 import { passeiosViator, viatorConfigurada } from './_lib/viator.js';
 
@@ -61,7 +61,6 @@ interface ListingDoc extends Record<string, unknown> {
 interface MerchantDoc extends Record<string, unknown> {
   id: number;
   userUid?: string;
-  commissionBidBps?: number;
   tradeName: string;
   verificationStatus: string;
   cadasturNumber?: string | null;
@@ -258,23 +257,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const userMap = await nomesDosAutores(reviewsSnap.docs.map((d) => Number((d.data() as ReviewDoc).userId)));
       const brutos = listingsSnap.docs.map((d) => d.data() as ListingDoc);
       const mIds = [...new Set(brutos.map((l) => l.merchantId))];
-      const lances = new Map<number, number>();
       const reais = new Set<number>();
       if (mIds.length) {
         const ms = await adminDb.getAll(...mIds.map((id) => adminDb.collection('merchants').doc(String(id))));
         for (const m of ms) {
           if (!m.exists) continue;
-          lances.set(Number(m.id), lanceComissaoBps((m.data() as { commissionBidBps?: number }).commissionBidBps));
           if (ehParceiroReal(m.data() as { userUid?: string })) reais.add(Number(m.id));
         }
       }
       // Só parceiros reais (com conta no site), igual à lista geral de ofertas.
-      const destListings = brutos.filter((l) => reais.has(Number(l.merchantId))).sort((a, b) =>
-        ordemDoLeilao(
-          { ...a, bidBps: lances.get(a.merchantId) ?? 0 },
-          { ...b, bidBps: lances.get(b.merchantId) ?? 0 }
-        )
-      );
+      const destListings = brutos.filter((l) => reais.has(Number(l.merchantId))).sort(ordemDaVitrine);
 
       const destReviews = reviewsSnap.docs
         .map((d) => d.data() as ReviewDoc & { hidden?: boolean })
@@ -348,19 +340,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             l.amenitiesJson.some((a) => String(a).toLowerCase().includes(target))
           );
         })
-        .sort((a, b) => {
-          if (Boolean(b.isSponsored) !== Boolean(a.isSponsored)) {
-            return Number(Boolean(b.isSponsored)) - Number(Boolean(a.isSponsored));
-          }
-          if (Boolean(b.isFeatured) !== Boolean(a.isFeatured)) {
-            return Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
-          }
-          // Leilão de comissão: quem oferece mais aparece primeiro
-          const lb = lanceComissaoBps(merchMap.get(b.merchantId)?.commissionBidBps);
-          const la = lanceComissaoBps(merchMap.get(a.merchantId)?.commissionBidBps);
-          if (lb !== la) return lb - la;
-          return Number(b.ratingAvg || 0) - Number(a.ratingAvg || 0);
-        })
+        .sort(ordemDaVitrine)
         .map((l) => {
           const d = destMap.get(l.destinationId);
           const m = merchMap.get(l.merchantId);

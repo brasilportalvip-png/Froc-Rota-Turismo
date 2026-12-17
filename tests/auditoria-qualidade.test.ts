@@ -36,8 +36,9 @@ test('Concierge: formulário não vem preenchido com dados de exemplo', () => {
   assert.match(s, /placeholder="Ex\.: Fernando de Noronha ou Paraty"/);
 });
 
-test('Termos de Uso contam ao anunciante: sem plano grátis e comissão de 14% a 25% no leilão', () => {
+test('Termos de Uso contam ao anunciante: sem plano grátis e sem comissão por reserva', () => {
   const s = fs.readFileSync('api/_lib/seo.ts', 'utf8');
   assert.match(s, /não há plano gratuito/);
-  assert.match(s, /de 14% a 25%, no leilão de comissão/);
+  assert.match(s, /não cobra comissão sobre as reservas/);
+  assert.doesNotMatch(s, /leilão de comissão|de 14% a 25%/);
 });

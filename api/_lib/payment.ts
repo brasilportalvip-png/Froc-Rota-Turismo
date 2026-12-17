@@ -168,6 +168,9 @@ export function verifyMercadoPagoWebhookSignature(params: {
   }
 }
 
+/** Comissão da Froc Rota sobre reservas: zero (regra do dono, dez/2026). O anunciante paga só o plano. */
+export const COMISSAO_RESERVA_BPS = 0;
+
 export function calculateCommissionSplit(params: {
   grossAmountCents: number;
   discountPercent: number;

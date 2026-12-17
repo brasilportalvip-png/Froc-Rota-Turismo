@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { analisarLeilao, COMISSAO_MAX_BPS, COMISSAO_MIN_BPS, lanceComissaoBps } from './_lib/leilao.js';
 import { Type } from '@google/genai';
 import { adminDb } from './_lib/firebase-admin.js';
 import { agentReviewListing, agentVerifyMerchant } from './_lib/agent-jobs.js';
@@ -1010,55 +1009,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   // GET /api/merchant/subscriptions
-  // LEILÃO DE COMISSÃO — GET mostra posição e sugestão da IA; PATCH grava o lance (14% a 25%)
-  if (route === '/merchant/leilao' && (req.method === 'GET' || req.method === 'PATCH')) {
-    try {
-      const merchant = await findUserMerchant();
-      if (!merchant) {
-        sendJson(res, 404, { error: 'Cadastre-se como anunciante primeiro.' });
-        return;
-      }
-      const ref = adminDb.collection('merchants').doc(String(merchant.id));
-      let lance = lanceComissaoBps((merchant as { commissionBidBps?: number }).commissionBidBps);
-      if (req.method === 'PATCH') {
-        const body = await parseJsonBody<{ bidBps?: number }>(req);
-        const pedido = Number(body.bidBps);
-        if (!Number.isFinite(pedido) || pedido < COMISSAO_MIN_BPS || pedido > COMISSAO_MAX_BPS) {
-          sendJson(res, 400, { error: 'A comissão deve ficar entre 14% e 25%.' });
-          return;
-        }
-        lance = lanceComissaoBps(pedido);
-        await ref.set({ commissionBidBps: lance, commissionBidAt: new Date().toISOString() }, { merge: true });
-      }
-      // Concorrentes: anunciantes com anúncio ativo nos mesmos destinos.
-      const meus = await adminDb.collection('listings').where('merchantId', '==', merchant.id).get();
-      const destinos = [...new Set(meus.docs.map((d) => Number((d.data() as { destinationId?: number }).destinationId)).filter(Boolean))];
-      const rivais = new Map<number, number>();
-      for (let i = 0; i < destinos.length; i += 10) {
-        const lote = destinos.slice(i, i + 10);
-        const snap = await adminDb.collection('listings').where('destinationId', 'in', lote).get();
-        for (const d of snap.docs) {
-          const l = d.data() as { merchantId?: number; status?: string };
-          if (l.status === 'active' && l.merchantId && l.merchantId !== merchant.id) rivais.set(Number(l.merchantId), 0);
-        }
-      }
-      const ids = [...rivais.keys()];
-      if (ids.length) {
-        const docs = await adminDb.getAll(...ids.map((id) => adminDb.collection('merchants').doc(String(id))));
-        for (const d of docs) if (d.exists) rivais.set(Number(d.id), lanceComissaoBps((d.data() as { commissionBidBps?: number }).commissionBidBps));
-      }
-      const analise = analisarLeilao(
-        merchant.id,
-        lance,
-        ids.map((id) => ({ merchantId: id, bidBps: rivais.get(id) ?? COMISSAO_MIN_BPS }))
-      );
-      sendJson(res, 200, { ...analise, minBps: COMISSAO_MIN_BPS, maxBps: COMISSAO_MAX_BPS });
-    } catch (error) {
-      console.error('/api/merchant/leilao error:', error);
-      sendJson(res, 500, { error: 'Erro ao consultar o leilão.' });
-    }
-    return;
-  }
 
   if (req.method === 'GET' && route === '/merchant/subscriptions') {
     try {

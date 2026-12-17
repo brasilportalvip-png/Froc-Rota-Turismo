@@ -3,7 +3,6 @@ import { ensure200AgentsSeeded } from './agents.js';
 import { computeEditorialHash, computeImageHash, EditorialPostDoc } from './editorial.js';
 import { ensurePopupsSeeded, migrarPopupsVerdadeirosV1 } from './popups.js';
 import { nextSeqId } from './firestore-helpers.js';
-import { COMISSAO_MIN_BPS } from './leilao.js';
 import { DESTINOS_BRASIL } from './brasil-destinos.js';
 import { acharAeroporto } from './aeroportos.js';
 
@@ -34,6 +33,7 @@ async function runSeedAll() {
   await runBaseSeed();
   await migrateBusinessRulesV2();
   await migratePlanosLeilaoV3();
+  await migratePlanosSemComissaoV4();
   await migrateDestinosBrasilV1();
   await migrarPopupsVerdadeirosV1();
 }
@@ -99,27 +99,51 @@ async function migrateDestinosBrasilV1() {
   await ensureCounterAtLeast('destinations', maxId);
 }
 
-/** Planos definidos pelo dono (nov/2026): todos valem 30 dias. Comissão por leilão de 14% a 25%. */
+/** Planos definidos pelo dono: todos valem 30 dias. Sem comissão por reserva (dez/2026). */
 const PLANO_BENEFICIOS: Record<'basic' | 'pro' | 'premium', string[]> = {
   basic: [
     '1 anúncio ativo por 30 dias',
-    'Comissão por leilão: você escolhe de 14% a 25%',
-    'Quem oferece mais comissão aparece primeiro',
-    'Cobrança automática mensal no cartão',
+    'Sem comissão: o valor das reservas é todo seu',
+    'Galeria com até 10 fotos e 3 vídeos',
+    'Botões de WhatsApp, telefone e site no anúncio',
   ],
   pro: [
     '2 anúncios ativos por 30 dias',
-    'Comissão por leilão: você escolhe de 14% a 25%',
-    'Quem oferece mais comissão aparece primeiro',
-    'Cobrança automática mensal no cartão',
+    'Sem comissão: o valor das reservas é todo seu',
+    'Galeria com até 10 fotos e 3 vídeos',
+    'Botões de WhatsApp, telefone e site no anúncio',
   ],
   premium: [
     '7 anúncios ativos por 30 dias',
-    'Comissão por leilão: você escolhe de 14% a 25%',
-    'Quem oferece mais comissão aparece primeiro',
-    'Cobrança automática mensal no cartão',
+    'Sem comissão: o valor das reservas é todo seu',
+    'Galeria com até 10 fotos e 3 vídeos',
+    'Botões de WhatsApp, telefone e site no anúncio',
   ],
 };
+
+/**
+ * Migração (dez/2026, pedido do dono): fim do leilão e da comissão por reserva.
+ * Planos passam a ter comissão 0 e benefícios atualizados; o lance salvo nos parceiros deixa de valer.
+ * Roda uma vez.
+ */
+async function migratePlanosSemComissaoV4() {
+  const markerRef = adminDb.collection('_meta').doc('planos_sem_comissao_v4');
+  const markerSnap = await markerRef.get();
+  if (markerSnap.exists && markerSnap.data()?.completed === true) return;
+  const now = new Date().toISOString();
+  const batch = adminDb.batch();
+  const planos = await adminDb.collection('merchant_plans').get();
+  for (const d of planos.docs) {
+    const slug = String((d.data() as { slug?: string }).slug || '') as 'basic' | 'pro' | 'premium';
+    batch.set(
+      d.ref,
+      { commissionBps: 0, ...(PLANO_BENEFICIOS[slug] ? { benefitsJson: PLANO_BENEFICIOS[slug] } : {}), updatedAt: now },
+      { merge: true }
+    );
+  }
+  batch.set(markerRef, { completed: true, at: now }, { merge: true });
+  await batch.commit();
+}
 
 /**
  * Migração (nov/2026, pedido do dono):
@@ -150,7 +174,7 @@ async function migratePlanosLeilaoV3() {
           durationDays: 30,
           maxListings: max,
           featuredSlots: 0,
-          commissionBps: COMISSAO_MIN_BPS,
+          commissionBps: 0,
           benefitsJson: PLANO_BENEFICIOS[slug],
           active: true,
           updatedAt: now,
@@ -179,7 +203,7 @@ async function migratePlanosLeilaoV3() {
       merchantId: null,
       markupType: 'percent',
       markupFixedCents: 0,
-      markupBps: COMISSAO_MIN_BPS,
+      markupBps: 1400,
       minPriceCents: 1,
       maxPriceCents: 100000000,
       gatewayFeeBps: 0,
@@ -288,7 +312,7 @@ async function seedPlans() {
       name: 'Gratuito',
       monthlyPriceCents: 0,
       durationDays: 30,
-      commissionBps: 1800,
+      commissionBps: 0,
       maxListings: 3,
       featuredSlots: 0,
       benefitsJson: [
@@ -306,7 +330,7 @@ async function seedPlans() {
       name: 'Anúncio Básico',
       monthlyPriceCents: 10000,
       durationDays: 30,
-      commissionBps: COMISSAO_MIN_BPS,
+      commissionBps: 0,
       maxListings: 1,
       featuredSlots: 0,
       benefitsJson: PLANO_BENEFICIOS.basic,
@@ -318,7 +342,7 @@ async function seedPlans() {
       name: 'Profissional',
       monthlyPriceCents: 14900,
       durationDays: 30,
-      commissionBps: COMISSAO_MIN_BPS,
+      commissionBps: 0,
       maxListings: 2,
       featuredSlots: 0,
       benefitsJson: PLANO_BENEFICIOS.pro,
@@ -330,7 +354,7 @@ async function seedPlans() {
       name: 'Premium',
       monthlyPriceCents: 34900,
       durationDays: 30,
-      commissionBps: COMISSAO_MIN_BPS,
+      commissionBps: 0,
       maxListings: 7,
       featuredSlots: 0,
       benefitsJson: PLANO_BENEFICIOS.premium,

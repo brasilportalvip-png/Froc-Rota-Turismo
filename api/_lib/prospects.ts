@@ -94,7 +94,7 @@ export function montarConvite(d: DadosConvite): string {
       '✅ Reserva on-line com o dinheiro *direto na sua conta Mercado Pago*',
       '✅ Clientes com identidade verificada: menos golpe, menos calote',
       '✅ Textos e campanhas prontos pela Central de Marketing com IA',
-      '✅ Você escolhe a comissão (14% a 25%): quem oferece mais aparece primeiro',
+      '✅ *Sem comissão*: você paga só o plano, o valor das reservas é todo seu',
     ].join('\n'),
     `Planos a partir de *${plano} por mês*, sem fidelidade: você desliga a renovação quando quiser. Quanto antes sua página entra no ar, mais tempo ela tem para ganhar força no Google.`,
     `👉 Veja a proposta completa: ${linkProposta(d.destinoSlug, d.categoria)}`,

@@ -29,7 +29,6 @@ import {
 } from '../types.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { IdentityVerification } from './IdentityVerification.tsx';
-import { LeilaoComissao } from './LeilaoComissao.tsx';
 import { ConviteRecebido } from './IndiqueGanhe.tsx';
 import { codigoGuardado, esquecerCodigo } from '../lib/indicacao.ts';
 import { formatMoney } from '../i18n/translations.ts';
@@ -549,7 +548,6 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
 
   const confirmedBookings = myBookings.filter((b) => b.booking.status === 'confirmed');
   const totalNetCents = confirmedBookings.reduce((s, b) => s + b.booking.netMerchantCents, 0);
-  const totalCommissionCents = confirmedBookings.reduce((s, b) => s + b.booking.commissionCents, 0);
 
   return (
     <div className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-xs overflow-y-auto p-4 md:p-8 flex justify-center items-start">
@@ -579,8 +577,8 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                 Conecte sua conta para anunciar na Froc Rota Turismo
               </h3>
               <p className="text-sm text-[#111111]/70 max-w-lg mx-auto">
-                Planos a partir de R$ 100,00 por mês, com cobrança automática no cartão. Profissional e
-                Premium têm comissão menor e campanhas com IA.
+                Planos a partir de R$ 100,00 por mês, com cobrança automática no cartão. Sem comissão
+                sobre as reservas: o valor é todo seu.
               </p>
               <button
                 type="button"
@@ -818,9 +816,8 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                 </div>
               )}
 
-              <LeilaoComissao />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-white border border-[#111111]/15">
                   <div className="text-xs text-[#111111]/70">Anúncios publicados</div>
                   <div className="text-2xl font-semibold text-[#111111] font-mono-tabular mt-1">
@@ -831,12 +828,6 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                   <div className="text-xs text-[#111111]/70">Receita líquida confirmada</div>
                   <div className="text-2xl font-semibold text-[#111111] font-mono-tabular mt-1">
                     {formatMoney(totalNetCents, currency)}
-                  </div>
-                </div>
-                <div className="p-4 rounded-xl bg-white border border-[#111111]/15">
-                  <div className="text-xs text-[#111111]/70">Comissões plataforma</div>
-                  <div className="text-2xl font-semibold text-[#111111] font-mono-tabular mt-1">
-                    {formatMoney(totalCommissionCents, currency)}
                   </div>
                 </div>
               </div>
@@ -1121,8 +1112,8 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                             Líquido: {formatMoney(booking.netMerchantCents, currency)}
                           </div>
                           <div className="text-[#111111]/70">
-                            Bruto: {formatMoney(booking.grossAmountCents, currency)} · Comissão:{' '}
-                            {formatMoney(booking.commissionCents, currency)}
+                            Bruto: {formatMoney(booking.grossAmountCents, currency)}
+                            {booking.commissionCents > 0 ? ` · Comissão: ${formatMoney(booking.commissionCents, currency)}` : ' · Sem comissão'}
                           </div>
                         </div>
                       </div>
@@ -1149,7 +1140,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                               {`${formatMoney(p.monthlyPriceCents, currency)} / mês`}
                             </div>
                             <div className="text-[11px] text-[#111111]/70 mt-1">
-                              {p.maxListings} anúncio{p.maxListings > 1 ? 's' : ''} por 30 dias · comissão por leilão (14% a 25%)
+                              {p.maxListings} anúncio{p.maxListings > 1 ? 's' : ''} por 30 dias · sem comissão por reserva
                             </div>
                           </div>
                           <button
@@ -1392,7 +1383,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-[#111111]/75 leading-relaxed">
-                        Conecte sua conta do Mercado Pago: o dinheiro das reservas cai direto nela, já sem a
+                        Conecte sua conta do Mercado Pago: o dinheiro das reservas cai direto nela, sem
                         comissão da Froc Rota. Obrigatório para seus anúncios irem ao ar.
                       </p>
                       <button
