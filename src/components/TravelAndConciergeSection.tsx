@@ -500,7 +500,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
 
         {/* Ônibus: parceiros afiliados (Awin). A compra é no site do parceiro. */}
         <div className="mt-6 rounded-2xl border-2 border-[#111111]/15 bg-white p-6" data-nosnippet="" data-testid="viagens-onibus">
-          <div className="text-sm font-extrabold text-[#111111]">🚌 Prefere ir de ônibus?</div>
+          <div className="text-sm font-extrabold text-[#111111]">🚌 Prefere viajar de ônibus?</div>
           <p className="text-xs text-[#111111]/70 mt-1">{AVISO_AFILIADO}</p>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
             {parceirosAwin('onibus').map((p) => (
