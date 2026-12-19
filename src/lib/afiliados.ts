@@ -41,6 +41,23 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     descricao: 'Compare passagens de várias viações e compre on-line.',
   },
   {
+    id: 'wemobi',
+    nome: 'wemobi',
+    awinmid: '41828',
+    site: 'https://www.wemobi.me/',
+    categoria: 'onibus',
+    descricao: 'Ônibus com preço baixo e compra 100% digital, com Pix ou cartão parcelado.',
+  },
+  {
+    id: 'outletpassagens',
+    nome: 'Outlet de Passagens',
+    awinmid: '71273',
+    // Página padrão do anunciante na Awin (o próprio Outlet define para onde o cliente vai).
+    site: '',
+    categoria: 'onibus',
+    descricao: 'Passagens de ônibus até 50% mais baratas para quem tem flexibilidade de horário e assento.',
+  },
+  {
     id: 'avianca',
     nome: 'Avianca',
     awinmid: '123822',
@@ -84,7 +101,7 @@ export const AWIN_PARCEIROS: ParceiroAwin[] = [
     descricao: 'Compare planos de seguro viagem de várias seguradoras e contrate on-line.',
   },
   // Aguardando aprovação na Awin (entram aqui quando aprovarem): Decolar 102459, LATAM 60535.
-  // GOL (32843) aprovada em 11/12/2026.
+  // GOL (32843) aprovada em 11/12/2026. wemobi (41828) e Outlet de Passagens (71273) aprovadas em 18/12/2026.
 ];
 
 /** Link rastreado da Awin. `clickref` identifica de onde veio a venda no relatório da Awin (ex.: o destino). */

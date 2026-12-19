@@ -106,13 +106,13 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         'Ativo: Azul (75746) e GOL (32843), também em "Voos para" de cada destino, e Avianca (123822) em "Companhias aéreas parceiras". Também ativos: Hoteis.com (117697) em "Onde ficar" e Melhor Seguro (120992) em "Seguro viagem". Aguardando: Decolar 102459, LATAM 60535.',
     },
     {
-      provider: 'Ônibus: Buser e DeÔnibus (afiliados Awin)',
+      provider: 'Ônibus: Buser, DeÔnibus, wemobi e Outlet de Passagens (afiliados Awin)',
       category: 'buses',
       configured: true,
       docsUrl: 'https://ui.awin.com/',
       requiredEnvVars: [],
       notes:
-        'Ativo: links rastreados da Awin (afiliado 3169538; Buser 121032, DeÔnibus 65292) na área de viagens e em cada destino. Buser paga 6% por passagem, cookie de 7 dias.',
+        'Ativo: links rastreados da Awin (afiliado 3169538; Buser 121032, DeÔnibus 65292, wemobi 41828, Outlet de Passagens 71273) na área de viagens e em cada destino. Buser paga 6% por passagem, cookie de 7 dias.',
     },
     {
       provider: 'Locadoras de Veículos (RentCars / Localiza)',

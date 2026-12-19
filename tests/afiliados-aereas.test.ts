@@ -20,7 +20,7 @@ test('Só companhias aprovadas aparecem (Decolar e LATAM ainda não)', () => {
   for (const pendente of ['102459', '60535']) {
     assert.equal(AWIN_PARCEIROS.some((p) => p.awinmid === pendente), false, pendente);
   }
-  assert.equal(parceirosAwin('onibus').length, 2);
+  assert.equal(parceirosAwin('onibus').length, 4);
 });
 
 test('Área de viagens mostra "Companhias aéreas parceiras" com link patrocinado e aviso', () => {

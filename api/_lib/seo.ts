@@ -240,7 +240,7 @@ export function textToHtml(text: string): { html: string; subheadings: number } 
   return { html, subheadings };
 }
 
-export const LEGAL_UPDATED = '17/12/2026';
+export const LEGAL_UPDATED = '19/12/2026';
 
 /** E-mail oficial de contato (CONTACT_EMAIL na Vercel; sem ele, o e-mail do responsável). */
 export function contactLine(): string {
@@ -267,7 +267,7 @@ ${identificacaoHtml()}
 <h2>Base legal</h2>
 <p>Execução de contrato (reservas e anúncios), cumprimento de obrigação legal, legítimo interesse na prevenção a fraudes e segurança, e consentimento para personalização e comunicações de marketing.</p>
 <h2>Com quem compartilhamos</h2>
-<p>Com o parceiro responsável pela sua reserva (somente o necessário para prestar o serviço), com o Mercado Pago (pagamentos), com provedores de infraestrutura e de inteligência artificial que processam dados em nosso nome (Google Cloud/Firebase, Google Gemini, Vercel) e com autoridades quando a lei exigir. Não vendemos dados pessoais. Quando você clica em um link de parceiro afiliado, é levado ao site dele, que passa a tratar seus dados pelas regras próprias de privacidade. Nossos parceiros afiliados hoje são: passeios (Viator e GetYourGuide), hospedagem (Booking.com e Hoteis.com), passagens aéreas (Skyscanner, Azul e Avianca), ônibus (Buser e DeÔnibus) e seguro viagem (Melhor Seguro). Os links levam só um código que mostra de qual página do nosso site veio o clique, sem seu nome, e-mail ou CPF.</p>
+<p>Com o parceiro responsável pela sua reserva (somente o necessário para prestar o serviço), com o Mercado Pago (pagamentos), com provedores de infraestrutura e de inteligência artificial que processam dados em nosso nome (Google Cloud/Firebase, Google Gemini, Vercel) e com autoridades quando a lei exigir. Não vendemos dados pessoais. Quando você clica em um link de parceiro afiliado, é levado ao site dele, que passa a tratar seus dados pelas regras próprias de privacidade. Nossos parceiros afiliados hoje são: passeios (Viator e GetYourGuide), hospedagem (Booking.com e Hoteis.com), passagens aéreas (Skyscanner, Azul, GOL e Avianca), ônibus (Buser, DeÔnibus, wemobi e Outlet de Passagens) e seguro viagem (Melhor Seguro). Os links levam só um código que mostra de qual página do nosso site veio o clique, sem seu nome, e-mail ou CPF.</p>
 <h2>Segurança e retenção</h2>
 <p>O CPF é guardado de forma mascarada e com código de verificação; as fotos de identidade ficam em área restrita, acessível somente à análise antifraude, e são apagadas assim que a análise termina (ou em 7 dias, se você começar e não concluir o envio). Mantemos os demais dados pelo tempo necessário às finalidades acima e aos prazos legais.</p>
 <h2>Indique e Ganhe</h2>
