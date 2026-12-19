@@ -35,9 +35,9 @@ test('limpeza roda na rotina diária', () => {
 
 test('política de privacidade lista todos os parceiros afiliados e o prazo das fotos', () => {
   const s = ler('api/_lib/seo.ts');
-  for (const p of ['Viator', 'GetYourGuide', 'Booking.com', 'Hoteis.com', 'Skyscanner', 'Azul', 'Avianca', 'Buser', 'DeÔnibus', 'Melhor Seguro']) {
+  for (const p of ['Viator', 'GetYourGuide', 'Booking.com', 'Hoteis.com', 'Skyscanner', 'Azul', 'GOL', 'Avianca', 'Buser', 'DeÔnibus', 'wemobi', 'Outlet de Passagens', 'Melhor Seguro']) {
     assert.ok(s.includes(p), p);
   }
   assert.match(s, /ou em 7 dias, se você começar e não concluir o envio/);
-  assert.match(s, /LEGAL_UPDATED = '17\/12\/2026'/);
+  assert.match(s, /LEGAL_UPDATED = '19\/12\/2026'/);
 });

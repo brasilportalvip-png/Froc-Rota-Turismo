@@ -51,12 +51,21 @@ test('Booking.com: datas inválidas ou invertidas não vão para a busca', () =>
   assert.equal(u.searchParams.get('group_adults'), '2');
 });
 
-test('Awin: Buser e DeÔnibus com o ID de afiliado certo e link rastreado', () => {
+test('Awin: Buser, DeÔnibus, wemobi e Outlet de Passagens com o ID de afiliado certo e link rastreado', () => {
   assert.equal(AWIN_AFFILIATE_ID, '3169538');
   const ids = Object.fromEntries(AWIN_PARCEIROS.map((p) => [p.id, p.awinmid]));
   assert.equal(ids.buser, '121032');
   assert.equal(ids.deonibus, '65292');
-  assert.equal(parceirosAwin('onibus').length, 2);
+  assert.equal(ids.wemobi, '41828');
+  assert.equal(ids.outletpassagens, '71273');
+  assert.equal(parceirosAwin('onibus').length, 4);
+  const wemobi = new URL(linkAwin(AWIN_PARCEIROS.find((p) => p.id === 'wemobi')!, 'froc-viagens'));
+  assert.equal(wemobi.searchParams.get('awinmid'), '41828');
+  assert.equal(wemobi.searchParams.get('ued'), 'https://www.wemobi.me/');
+  const outlet = new URL(linkAwin(AWIN_PARCEIROS.find((p) => p.id === 'outletpassagens')!, 'froc-viagens'));
+  assert.equal(outlet.searchParams.get('awinmid'), '71273');
+  assert.equal(outlet.searchParams.get('awinaffid'), '3169538');
+  assert.equal(outlet.searchParams.get('ued'), null, 'sem página fixa: a Awin usa a página do anunciante');
   const u = new URL(linkAwin(AWIN_PARCEIROS[0], 'froc-bonito'));
   assert.equal(u.origin + u.pathname, 'https://www.awin1.com/cread.php');
   assert.equal(u.searchParams.get('awinmid'), '121032');
