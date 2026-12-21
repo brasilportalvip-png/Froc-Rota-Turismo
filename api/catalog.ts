@@ -643,7 +643,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method === 'GET' && route === '/travel/status') {
     // Público vê só se a busca de voos está disponível; detalhes das integrações ficam no Admin.
     const flights = getTravelIntegrationsStatus().some(
-      (i) => i.configured && /duffel|amadeus/i.test(i.provider)
+      (i) => i.configured && /skyscanner/i.test(i.provider)
     );
     sendJson(res, 200, { flightSearchAvailable: flights });
     return;
@@ -662,8 +662,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sendJson(res, 400, { error: 'Informe origem, destino e data.' });
         return;
       }
-      const r = await precosDosDiasVizinhos({ originIata: o, destinationIata: d, departureDate: dep, returnDate: ret, adults: Math.max(1, Math.min(9, Number(body.adults) || 1)) });
-      sendJson(res, 200, { available: r.available, dias: semaforoPrecos(r.dias) });
+      const r = await precosDosDiasVizinhos({ originIata: o, destinationIata: d, departureDate: dep });
+      // Preço por pessoa, só ida (o Skyscanner informa assim); a tela diz isso ao cliente.
+      sendJson(res, 200, { available: r.available, porPessoa: true, dias: semaforoPrecos(r.dias) });
     } catch (error) {
       console.error('POST /api/travel/calendar error:', error);
       sendJson(res, 502, { error: 'Não foi possível comparar os preços agora.' });
@@ -682,7 +683,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         returnDate?: string;
         tripType?: string;
         adults?: number;
-        maxPriceBrl?: number;
         madrugadaOnly?: boolean;
       }>(req);
 
@@ -693,7 +693,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         returnDate,
         tripType = 'one_way',
         adults = 1,
-        maxPriceBrl,
         madrugadaOnly = false,
       } = body;
 
@@ -711,8 +710,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         departureDate: String(departureDate),
         returnDate: returnDate ? String(returnDate) : undefined,
         tripType: validTripType,
-        adults: Number(adults) || 1,
-        maxPriceBrl: maxPriceBrl ? Number(maxPriceBrl) : undefined,
+        adults: Math.max(1, Math.min(9, Number(adults) || 1)),
         madrugadaOnly: Boolean(madrugadaOnly),
       });
       sendJson(res, 200, publicFlightResult(result));

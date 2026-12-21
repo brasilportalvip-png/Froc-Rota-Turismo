@@ -59,6 +59,10 @@ export interface OfertaVoo {
   stops?: number;
   flightNumbers?: string[];
   returnDepartureAt?: string | null;
+  /** Link de compra no site de quem vende (parceiro afiliado). */
+  deepLink?: string;
+  /** Quem vende esta tarifa (companhia ou agência). */
+  vendidoPor?: string;
 }
 
 type Ordem = 'melhor' | 'barato' | 'rapido';
@@ -214,9 +218,8 @@ export const FlightOffers: React.FC<{
   offers: OfertaVoo[];
   formatMoney: (cents: number, currency: AppCurrency) => string;
   passageiros: number;
-  onEscolher?: (oferta: OfertaVoo, resumo: string) => void;
-  escolhendo?: string | null;
-}> = ({ offers, formatMoney, passageiros, onEscolher, escolhendo }) => {
+  onEscolher?: (oferta: OfertaVoo) => void;
+}> = ({ offers, formatMoney, passageiros, onEscolher }) => {
   const [ordem, setOrdem] = useState<Ordem>('melhor');
   const [soDiretos, setSoDiretos] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -309,19 +312,27 @@ export const FlightOffers: React.FC<{
                 <div className="min-w-[120px] flex-1 md:flex-none">
                   <div className="text-xl font-extrabold text-[#111111] font-mono-tabular">{formatMoney(preco(o), 'BRL')}</div>
                   <div className="text-[10px] text-[#111111]/60">
-                    total para {passageiros} passageiro{passageiros > 1 ? 's' : ''}, taxas incluídas
+                    total para {passageiros} passageiro{passageiros > 1 ? 's' : ''}, preço do site parceiro
                   </div>
                   <div className="text-[11px] font-semibold text-[#111111]/75">{o.airline}</div>
+                  {o.vendidoPor && <div className="text-[10px] text-[#111111]/60" data-testid="vendido-por">Vendido por {o.vendidoPor}</div>}
                 </div>
-                {onEscolher && (
-                  <button
-                    type="button"
-                    disabled={Boolean(escolhendo)}
-                    onClick={() => onEscolher(o, textoDaOferta(o, formatMoney(preco(o), 'BRL'), passageiros))}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg froc-btn-neon text-xs font-extrabold whitespace-nowrap disabled:opacity-60"
+                {o.deepLink && (
+                  <a
+                    href={o.deepLink}
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    onClick={(e) => {
+                      if (onEscolher) {
+                        e.preventDefault();
+                        onEscolher(o);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg froc-btn-neon text-xs font-extrabold whitespace-nowrap"
+                    data-testid="ver-voo"
                   >
-                    {escolhendo === id ? 'Enviando…' : 'Quero este voo'}
-                  </button>
+                    {o.vendidoPor ? `Comprar em ${o.vendidoPor}` : 'Comprar no site do parceiro'} ↗
+                  </a>
                 )}
                 {trechos.length > 0 && (
                   <button
@@ -350,16 +361,3 @@ export const FlightOffers: React.FC<{
     </div>
   );
 };
-
-/** Resumo do voo escolhido (vai para o atendimento, que emite a passagem). */
-export function textoDaOferta(o: OfertaVoo, preco: string, passageiros: number): string {
-  const linhas = [`Quero este voo — ${o.airline ?? 'Companhia'} · ${preco} (total para ${passageiros} passageiro${passageiros > 1 ? 's' : ''}, taxas incluídas)`];
-  (o.slices ?? []).forEach((t, i) => {
-    linhas.push(
-      `${i === 0 ? 'IDA' : 'VOLTA'} ${t.departureAt.slice(8, 10)}/${t.departureAt.slice(5, 7)}: ${t.origin} ${t.departureAt.slice(11, 16)} → ${t.destination} ${t.arrivalAt.slice(11, 16)} · ${resumoEscalas(t)} · voos ${t.segments.map((s) => s.flightNumber).join(' + ')}`
-    );
-    t.layovers.forEach((l) => linhas.push(`   conexão em ${l.airport}: espera ${duracao(l.durationMin)}${l.changeAircraft ? ', troca de avião' : ''}${l.changeAirport ? `, troca para ${l.nextAirport}` : ''}`));
-  });
-  if (o.id) linhas.push(`Oferta: ${o.id}`);
-  return linhas.join('\n');
-}

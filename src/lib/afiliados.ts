@@ -125,11 +125,17 @@ export function parceirosAwin(categoria: ParceiroAwin['categoria']): ParceiroAwi
 export const SKYSCANNER_LINK_BASE = 'https://skyscanner.pxf.io/c/8372535/1027991/13416';
 
 /** Página do Skyscanner Brasil: trecho já escolhido quando houver os dois aeroportos (códigos de 3 letras). */
-export function urlSkyscannerVoos(origem?: string, destino?: string): string {
+export function urlSkyscannerVoos(origem?: string, destino?: string, ida?: string, volta?: string, adultos?: number): string {
   const o = String(origem || '').trim().toUpperCase();
   const d = String(destino || '').trim().toUpperCase();
-  if (/^[A-Z]{3}$/.test(o) && /^[A-Z]{3}$/.test(d) && o !== d) return `https://www.skyscanner.com.br/flights/${o}/${d}/`;
-  return 'https://www.skyscanner.com.br/';
+  if (!(/^[A-Z]{3}$/.test(o) && /^[A-Z]{3}$/.test(d) && o !== d)) return 'https://www.skyscanner.com.br/';
+  const yymmdd = (x?: string) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x.slice(2).replace(/-/g, '') : '');
+  const a = yymmdd(ida);
+  if (!a) return `https://www.skyscanner.com.br/flights/${o}/${d}/`;
+  // Com data: abre a pesquisa do Skyscanner já com o trecho, as datas e o número de passageiros.
+  const b = yymmdd(volta);
+  const q = new URLSearchParams({ adultsv2: String(Math.max(1, Math.min(9, Number(adultos) || 1))), cabinclass: 'economy', rtn: b ? '1' : '0' });
+  return `https://www.skyscanner.com.br/transporte/passagens-aereas/${o.toLowerCase()}/${d.toLowerCase()}/${a}/${b ? `${b}/` : ''}?${q.toString()}`;
 }
 
 export function linkSkyscanner(paginaDestino: string, subId?: string): string {

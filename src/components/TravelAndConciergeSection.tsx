@@ -27,13 +27,13 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
     new Date(Date.now() + 19 * 86400000).toISOString().slice(0, 10)
   );
   const [adults, setAdults] = useState('2');
-  const [maxPriceBrl, setMaxPriceBrl] = useState('2500');
   const [madrugadaOnly, setMadrugadaOnly] = useState(false);
   // Semáforo de preços dos dias perto da data escolhida
   const [semaforo, setSemaforo] = useState<{
     loading: boolean;
     dias: Array<{ date: string; minCents: number | null; cor: 'verde' | 'laranja' | 'vermelho' | null }>;
-    para: string;
+    /** Trecho (origem-destino) a que estes preços pertencem: se o cliente trocar o trecho, o semáforo some. */
+    rota: string;
   } | null>(null);
   const [searchingFlights, setSearchingFlights] = useState(false);
   const [flightResponse, setFlightResponse] = useState<{
@@ -42,6 +42,8 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
     message?: string;
     mode?: 'test' | 'live' | null;
     offers: OfertaVoo[];
+    /** Pesquisa a que estes voos pertencem (trecho, datas, passageiros). */
+    chave?: string;
   } | null>(null);
 
   // Concierge request state
@@ -91,20 +93,27 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
   }, []);
   const [conciergeCode, setConciergeCode] = useState<string | null>(null);
 
-  const buscarSemaforo = async (dep: string, ret: string | undefined) => {
-    const para = `${originIata}-${destIata}-${dep}-${ret ?? ''}-${adults}`;
-    setSemaforo({ loading: true, dias: [], para: dep });
+  const rotaAtual = `${originIata}-${destIata}`;
+  const chaveDaBusca = (dep: string, ret: string | undefined) => `${originIata}-${destIata}-${dep}-${ret ?? ''}-${adults}-${tripType}`;
+  const chaveAtual = chaveDaBusca(departureDate, tripType === 'round_trip' ? returnDate : undefined);
+
+  const buscarSemaforo = async (dep: string) => {
+    const rota = rotaAtual;
+    setSemaforo({ loading: true, dias: [], rota });
     try {
       const r = await apiFetch<{ available: boolean; dias: NonNullable<typeof semaforo>['dias'] }>('/api/travel/calendar', {
         method: 'POST',
-        body: JSON.stringify({ originIata, destinationIata: destIata, departureDate: dep, returnDate: ret, adults: Number(adults) }),
+        body: JSON.stringify({ originIata, destinationIata: destIata, departureDate: dep }),
       });
-      setSemaforo(r.available && r.dias.some((d) => d.cor) ? { loading: false, dias: r.dias, para: dep } : null);
+      setSemaforo(r.available && r.dias.some((d) => d.cor) ? { loading: false, dias: r.dias, rota } : null);
     } catch {
       setSemaforo(null);
     }
-    return para;
   };
+  // O semáforo só aparece se for do trecho atual e incluir a data escolhida (nunca de outra pesquisa).
+  const semaforoValido =
+    semaforo && semaforo.rota === rotaAtual && (semaforo.loading || semaforo.dias.some((d) => d.date === departureDate)) ? semaforo : null;
+  const resultadoValido = flightResponse && flightResponse.chave === chaveAtual ? flightResponse : null;
 
   const pesquisar = async (dep: string, ret: string | undefined) => {
     if (originIata === destIata) {
@@ -112,7 +121,9 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
       return;
     }
     setSearchingFlights(true);
-    void buscarSemaforo(dep, ret);
+    const chave = chaveDaBusca(dep, ret);
+    // Semáforo novo só quando a data sai da semana já mostrada (ou o trecho mudou).
+    if (!(semaforo && !semaforo.loading && semaforo.rota === rotaAtual && semaforo.dias.some((d) => d.date === dep))) void buscarSemaforo(dep);
     try {
       const res = await apiFetch<NonNullable<typeof flightResponse>>('/api/travel/search', {
         method: 'POST',
@@ -123,11 +134,10 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
           departureDate: dep,
           returnDate: ret,
           adults: Number(adults),
-          maxPriceBrl: Number(maxPriceBrl),
           madrugadaOnly,
         }),
       });
-      setFlightResponse(res);
+      setFlightResponse({ ...res, chave });
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao consultar voos.', 'error');
     } finally {
@@ -152,34 +162,9 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
     void pesquisar(dia, ret);
   };
 
-  // "Quero este voo": abre um atendimento com todos os detalhes; a equipe confirma e emite a passagem.
-  const [escolhendoVoo, setEscolhendoVoo] = useState<string | null>(null);
-  const escolherVoo = async (oferta: OfertaVoo, resumo: string) => {
-    if (!dbUser) {
-      await requestLogin();
-      return;
-    }
-    const t = oferta.slices?.[0];
-    setEscolhendoVoo(oferta.id || 'x');
-    try {
-      const conv = await apiFetch<{ conversation: { id: number } }>('/api/chat/conversations', {
-        method: 'POST',
-        body: JSON.stringify({
-          subject: `Passagem ${t ? `${t.origin} → ${t.destination} ${t.departureAt.slice(8, 10)}/${t.departureAt.slice(5, 7)}` : ''}`.trim(),
-          channel: 'tourist',
-        }),
-      });
-      await apiFetch(`/api/chat/conversations/${conv.conversation.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ text: resumo, requestHumanHandoff: true }),
-      });
-      notify('Pedido enviado! Um atendente confirma o voo e a emissão com você pelo chat.', 'success');
-      window.dispatchEvent(new Event('froc-abrir-chat'));
-    } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Não foi possível enviar o pedido.', 'error');
-    } finally {
-      setEscolhendoVoo(null);
-    }
+  // "Ver voo": o cliente compra no site de quem vende (companhia ou agência), pelo link do parceiro afiliado.
+  const escolherVoo = (oferta: OfertaVoo) => {
+    if (oferta.deepLink) window.open(oferta.deepLink, '_blank', 'noopener,noreferrer');
   };
 
   const COR = {
@@ -187,11 +172,19 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
     laranja: { bg: 'bg-[#f59e0b]', soft: 'bg-[#f59e0b]/10 border-[#f59e0b]', txt: 'text-[#b45309]', label: 'Preço médio' },
     vermelho: { bg: 'bg-[#dc2626]', soft: 'bg-[#dc2626]/10 border-[#dc2626]', txt: 'text-[#b91c1c]', label: 'Acima do preço' },
   } as const;
-  const corDaData = semaforo && !semaforo.loading ? semaforo.dias.find((d) => d.date === departureDate)?.cor ?? null : null;
+  const corDaData = semaforoValido && !semaforoValido.loading ? semaforoValido.dias.find((d) => d.date === departureDate)?.cor ?? null : null;
 
   const handleQuickFlightAlert = async () => {
     if (!dbUser) {
       await requestLogin();
+      return;
+    }
+    // O alerta avisa quando ficar mais barato que o menor preço real encontrado agora (por pessoa).
+    const precos = (resultadoValido?.offers ?? []).map((o) => Number(o.finalClientCents) || 0).filter((x) => x > 0);
+    const pessoas = Math.max(1, Number(adults) || 1);
+    const porPessoa = precos.length ? Math.min(...precos) / pessoas : semaforoValido?.dias.find((d) => d.date === departureDate)?.minCents ?? 0;
+    if (!porPessoa) {
+      notify('Pesquise o voo primeiro: o alerta avisa quando o preço cair abaixo do menor preço encontrado.', 'info');
       return;
     }
     try {
@@ -200,7 +193,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
         body: JSON.stringify({
           originIata,
           destinationIata: destIata,
-          targetPriceBrl: Number(maxPriceBrl),
+          targetPriceBrl: Math.floor(porPessoa / 100),
           includeMadrugada: true,
         }),
       });
@@ -354,24 +347,17 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
               </div>
             )}
             <div className="lg:col-span-2">
-              <label className="block text-xs font-bold text-[#111111] mb-1">Passageiros / Até R$</label>
-              <div className="flex gap-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  max={9}
-                  value={adults}
-                  onChange={(e) => setAdults(e.target.value)}
-                  className="w-16 px-2.5 py-2.5 rounded-xl border-2 border-[#111111]/15 text-sm font-mono-tabular focus:border-[#111111] outline-none"
-                />
-                <input
-                  type="number"
-                  min={200}
-                  value={maxPriceBrl}
-                  onChange={(e) => setMaxPriceBrl(e.target.value)}
-                  className="flex-1 px-2.5 py-2.5 rounded-xl border-2 border-[#111111]/15 text-sm font-mono-tabular focus:border-[#111111] outline-none"
-                />
-              </div>
+              <label className="block text-xs font-bold text-[#111111] mb-1" htmlFor="campo-passageiros">Passageiros</label>
+              <input
+                id="campo-passageiros"
+                type="number"
+                min={1}
+                max={9}
+                value={adults}
+                onChange={(e) => setAdults(e.target.value)}
+                className="w-24 px-2.5 py-2.5 rounded-xl border-2 border-[#111111]/15 text-sm font-mono-tabular focus:border-[#111111] outline-none"
+                data-testid="campo-passageiros"
+              />
             </div>
             <div className={`flex gap-2 sm:mt-5 ${tripType === 'round_trip' ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <button
@@ -393,10 +379,10 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
             </div>
           </form>
 
-          {semaforo && (
+          {semaforoValido && (
             <div className="space-y-2" data-testid="semaforo">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-extrabold text-[#111111]">Preço por dia de ida (dias próximos)</div>
+                <div className="text-xs font-extrabold text-[#111111]">Preço por dia de ida (3 dias antes e 3 depois)</div>
                 <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#111111]/75">
                   {(['verde', 'laranja', 'vermelho'] as const).map((c) => (
                     <span key={c} className="inline-flex items-center gap-1">
@@ -406,7 +392,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                   ))}
                 </div>
               </div>
-              {semaforo.loading ? (
+              {semaforoValido.loading ? (
                 <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                   {Array.from({ length: 7 }).map((_, i) => (
                     <div key={i} className="h-[74px] rounded-xl bg-[#111111]/5 animate-pulse" />
@@ -415,7 +401,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                 </div>
               ) : (
                 <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                  {semaforo.dias.map((d) => {
+                  {semaforoValido.dias.map((d) => {
                     const dt = new Date(`${d.date}T12:00:00Z`);
                     const sel = d.date === departureDate;
                     return (
@@ -445,33 +431,28 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                 </div>
               )}
               <p className="text-[10px] text-[#111111]/55">
-                Cores comparam o menor preço de cada dia com os dias vizinhos (valor total para {adults} passageiro{Number(adults) > 1 ? 's' : ''}{tripType === 'round_trip' ? ', ida e volta com a mesma duração' : ''}). Toque num dia para ver os voos dele.
+                Menor preço real por pessoa, só ida, visto pelo Skyscanner nas companhias e agências. As cores comparam cada dia com os vizinhos. Toque num dia para ver os voos dele.
               </p>
             </div>
           )}
 
-          {flightResponse && (
+          {resultadoValido && (
             <div className="p-4 rounded-xl bg-white border-2 border-[#111111]/15 text-xs space-y-2">
-              {flightResponse.connected && flightResponse.offers.length > 0 ? (
+              {resultadoValido.connected && resultadoValido.offers.length > 0 ? (
                 <div className="space-y-2">
                   <div className="font-bold text-[#111111] flex items-center gap-2">
                     <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#39FF14]" />
                     <span>Voos encontrados:</span>
                   </div>
-                  {flightResponse.mode === 'test' && (
-                    <div className="p-2.5 rounded-lg bg-[#FFD700]/20 border border-[#111111]/20 font-semibold text-[#111111]">
-                      {flightResponse.message}
-                    </div>
-                  )}
+                  <p className="text-[11px] text-[#111111]/70">{AVISO_AFILIADO}</p>
                   <FlightOffers
-                    offers={flightResponse.offers}
+                    offers={resultadoValido.offers}
                     formatMoney={formatMoney}
                     passageiros={Number(adults) || 1}
                     onEscolher={escolherVoo}
-                    escolhendo={escolhendoVoo}
                   />
                   {(() => {
-                    const chegada = acharAeroporto(flightResponse.offers?.[0]?.slices?.[0]?.destination || destIata) || acharAeroporto(destIata);
+                    const chegada = acharAeroporto(resultadoValido.offers?.[0]?.slices?.[0]?.destination || destIata) || acharAeroporto(destIata);
                     if (!chegada || chegada.pais) return null; // Froc X só no Brasil
                     const nomeAeroporto = chegada.todos ? `Aeroporto de ${chegada.cidade}` : `Aeroporto ${chegada.nome}`;
                     return (
@@ -489,8 +470,21 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                   })()}
                 </div>
               ) : (
-                <div className="text-[#111111]/80">
-                  {flightResponse.message}
+                <div className="space-y-2 text-[#111111]/80" data-testid="comparar-parceiros">
+                  <p>{resultadoValido.message}</p>
+                  <a
+                    href={linkSkyscanner(
+                      urlSkyscannerVoos(originIata, destIata, departureDate, tripType === 'round_trip' ? returnDate : undefined, Number(adults)),
+                      'froc-busca-voos'
+                    )}
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                    className="froc-btn-neon inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold"
+                  >
+                    <Plane className="w-3.5 h-3.5" />
+                    Ver os preços de {originIata} → {destIata} em {departureDate.split('-').reverse().join('/')} no Skyscanner ↗
+                  </a>
+                  <p className="text-[11px] text-[#111111]/60">{AVISO_AFILIADO}</p>
                 </div>
               )}
             </div>
@@ -523,7 +517,10 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
             <div className="text-sm font-extrabold text-[#111111]">✈️ Companhias aéreas parceiras</div>
             <p className="text-xs text-[#111111]/70 mt-1">{AVISO_AFILIADO}</p>
             <a
-              href={linkSkyscanner(urlSkyscannerVoos(originIata, destIata), 'froc-viagens-voos')}
+              href={linkSkyscanner(
+                urlSkyscannerVoos(originIata, destIata, departureDate, tripType === 'round_trip' ? returnDate : undefined, Number(adults)),
+                'froc-viagens-voos'
+              )}
               target="_blank"
               rel="sponsored noopener noreferrer"
               data-testid="skyscanner-trecho"
