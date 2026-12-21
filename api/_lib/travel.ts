@@ -1,8 +1,7 @@
-import { duffelMode, isMadrugada, searchDuffelOffers } from './duffel.js';
-import { getBrlRate } from './fx.js';
+import { duffelMode, isMadrugada } from './duffel.js';
+import { buscarVoosSkyscanner, precosIndicativosSkyscanner, skyscannerConfigurado } from './skyscanner.js';
 import { bookingCjConfigurado } from './booking-cj.js';
 import { adminDb } from './firebase-admin.js';
-import { computePriceFromRule, resolvePricingRule } from './pricing.js';
 
 export interface TravelIntegrationStatus {
   provider: string;
@@ -44,17 +43,24 @@ export function getTravelIntegrationsStatus(): TravelIntegrationStatus[] {
         : 'A Amadeus encerrou o cadastro self-service em 17/07/2026; agora exige contrato Enterprise. O site usa a Duffel para passagens.',
     },
     {
+      provider: 'Skyscanner Travel API (preços reais de voos, afiliado)',
+      category: 'flights',
+      configured: skyscannerConfigurado(),
+      docsUrl: 'https://developers.skyscanner.net/docs/intro',
+      requiredEnvVars: ['SKYSCANNER_API_KEY'],
+      notes: skyscannerConfigurado()
+        ? 'Ativo: busca e semáforo mostram preços reais das companhias e agências comparadas pelo Skyscanner; "Ver voo" leva ao site de quem vende.'
+        : 'Falta a chave SKYSCANNER_API_KEY na Vercel (pedida ao Skyscanner pelo painel de parceiros). Sem ela, a busca não mostra preço e só leva o cliente aos parceiros com o trecho e a data já preenchidos.',
+    },
+    {
       provider: 'Duffel Flights API (NDC Direto)',
       category: 'flights',
       configured: Boolean(process.env.DUFFEL_ACCESS_TOKEN),
       docsUrl: 'https://duffel.com/docs/api/overview/welcome',
       requiredEnvVars: ['DUFFEL_ACCESS_TOKEN'],
       notes:
-        duffelMode() === 'live'
-          ? 'Conectado em modo real: preços e horários vêm direto das companhias aéreas.'
-          : duffelMode() === 'test'
-          ? 'Conectado em MODO TESTE: as ofertas são da companhia fictícia Duffel Airways (sem dinheiro). Ative a conta Duffel para ver companhias reais.'
-          : 'Aguardando DUFFEL_ACCESS_TOKEN para buscar passagens reais.',
+        'Desligada no site: o Froc Rota não vende passagem; os voos vêm dos parceiros afiliados (Skyscanner).' +
+        (duffelMode() ? ' A chave DUFFEL_ACCESS_TOKEN ainda está na Vercel e pode ser apagada.' : ''),
     },
     {
       provider: 'Google Business Profile API (OAuth Lojistas)',
@@ -142,151 +148,34 @@ export async function searchLiveFlightsIfConfigured(params: {
   returnDate?: string;
   tripType?: 'one_way' | 'round_trip' | 'multi_city';
   adults: number;
-  maxPriceBrl?: number;
   madrugadaOnly?: boolean;
 }) {
-  // Duffel primeiro (cadastro aberto); Amadeus só se alguém tiver contrato Enterprise.
-  if (process.env.DUFFEL_ACCESS_TOKEN) {
-    const mode = duffelMode();
-    let offers = await searchDuffelOffers({
-      originIata: params.originIata.toUpperCase().slice(0, 3),
-      destinationIata: params.destinationIata.toUpperCase().slice(0, 3),
-      departureDate: params.departureDate,
-      returnDate: params.tripType === 'round_trip' ? params.returnDate : undefined,
-      adults: params.adults,
-    });
-    if (params.madrugadaOnly) offers = offers.filter((o) => isMadrugada(o.departureAt));
-    // Tudo em reais: converte pela cotação oficial (PTAX do Banco Central) e soma a taxa Froc Rota (regra de passagens).
-    const rates = new Map<string, { rate: number; date: string } | null>();
-    for (const o of offers) {
-      const cur = o.price.currency.toUpperCase();
-      if (!rates.has(cur)) rates.set(cur, await getBrlRate(cur));
-      const fx = rates.get(cur);
-      if (!fx) continue;
-      o.supplierBrlCents = Math.round(o.totalCents * fx.rate);
-      o.fxRate = cur === 'BRL' ? null : fx.rate;
-      o.fxDate = cur === 'BRL' ? null : fx.date;
-      try {
-        const rule = await resolvePricingRule({ category: 'flights', costCents: o.supplierBrlCents });
-        const b = computePriceFromRule({ supplierCostCents: o.supplierBrlCents, rule });
-        o.finalClientCents = b.finalClientCents;
-        o.platformFeeCents = b.finalClientCents - o.supplierBrlCents;
-      } catch {
-        o.finalClientCents = o.supplierBrlCents;
-        o.platformFeeCents = 0;
-      }
-    }
-    offers.sort((a, b) => (a.finalClientCents ?? Infinity) - (b.finalClientCents ?? Infinity));
-    if (params.maxPriceBrl && params.maxPriceBrl > 0) {
-      offers = offers.filter((o) => o.finalClientCents === null || o.finalClientCents <= params.maxPriceBrl! * 100);
-    }
-    return {
-      connected: true,
-      provider: mode === 'live' ? 'Duffel' : 'Duffel (modo teste)',
-      mode,
-      offers,
-      radarOpportunities: offers.slice(0, 5),
-      message:
-        offers.length === 0
-          ? 'Nenhuma oferta encontrada para essa data e rota. Tente outra data.'
-          : mode === 'test'
-          ? 'Modo teste: ofertas da companhia fictícia Duffel Airways, só para testar o site. Nenhuma compra real.'
-          : undefined,
-      integrations: getTravelIntegrationsStatus(),
-    };
-  }
-
-  const clientId = process.env.AMADEUS_CLIENT_ID;
-  const clientSecret = process.env.AMADEUS_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
+  // Só preço REAL: Skyscanner (parceiro afiliado). A Duffel/Amadeus de teste (companhia fictícia) não aparece mais ao cliente.
+  if (!skyscannerConfigurado()) {
     return {
       connected: false,
-      provider: 'Duffel',
+      provider: 'Skyscanner',
       offers: [],
       radarOpportunities: [],
-      message:
-        'A busca de passagens está indisponível no momento. Fale com a gente no chat que buscamos o voo para você.',
+      message: 'Compare os preços reais deste trecho nos parceiros abaixo. A compra é feita direto no site de quem vende.',
       integrations: getTravelIntegrationsStatus(),
     };
   }
-
-  const tokenRes = await fetch('https://test.api.amadeus.com/v1/security/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: clientId,
-      client_secret: clientSecret,
-    }),
-  });
-
-  if (!tokenRes.ok) {
-    throw new Error(`Amadeus OAuth error: ${tokenRes.status}`);
-  }
-
-  const tokenData = (await tokenRes.json()) as { access_token: string };
-  const qs = new URLSearchParams({
-    originLocationCode: params.originIata.toUpperCase().slice(0, 3),
-    destinationLocationCode: params.destinationIata.toUpperCase().slice(0, 3),
+  let offers = await buscarVoosSkyscanner({
+    originIata: params.originIata.toUpperCase().slice(0, 3),
+    destinationIata: params.destinationIata.toUpperCase().slice(0, 3),
     departureDate: params.departureDate,
-    adults: String(Math.max(1, Math.min(9, params.adults))),
-    currencyCode: 'BRL',
-    max: '20',
+    returnDate: params.tripType === 'round_trip' ? params.returnDate : undefined,
+    adults: params.adults,
   });
-
-  if (params.returnDate && params.tripType === 'round_trip') {
-    qs.set('returnDate', params.returnDate);
-  }
-  if (params.maxPriceBrl && params.maxPriceBrl > 0) {
-    qs.set('maxPrice', String(Math.round(params.maxPriceBrl)));
-  }
-
-  const offersRes = await fetch(
-    `https://test.api.amadeus.com/v2/shopping/flight-offers?${qs.toString()}`,
-    {
-      headers: {
-        Authorization: `Bearer ${tokenData.access_token}`,
-      },
-    }
-  );
-
-  if (!offersRes.ok) {
-    const text = await offersRes.text();
-    throw new Error(`Amadeus search error: ${offersRes.status} ${text}`);
-  }
-
-  const offersJson = (await offersRes.json()) as {
-    data?: Array<{
-      id?: string;
-      price?: { total?: string; currency?: string };
-      itineraries?: Array<{
-        duration?: string;
-        segments?: Array<{
-          departure?: { iataCode?: string; at?: string };
-          arrival?: { iataCode?: string; at?: string };
-          carrierCode?: string;
-          number?: string;
-        }>;
-      }>;
-    }>;
-  };
-
-  let offers = offersJson.data ?? [];
-  if (params.madrugadaOnly) {
-    offers = offers.filter((o) => {
-      const depAt = o.itineraries?.[0]?.segments?.[0]?.departure?.at ?? '';
-      const hourMatch = depAt.match(/T(\d{2}):/);
-      const hour = hourMatch ? Number(hourMatch[1]) : 12;
-      return hour >= 0 && hour < 6;
-    });
-  }
-
+  if (params.madrugadaOnly) offers = offers.filter((o) => isMadrugada(o.departureAt));
   return {
     connected: true,
-    provider: 'Amadeus Flight Offers API v2',
+    provider: 'Skyscanner',
+    mode: 'live' as const,
     offers,
     radarOpportunities: offers.slice(0, 5),
+    message: offers.length === 0 ? 'Nenhum voo encontrado para essa data e rota. Tente outra data.' : undefined,
     integrations: getTravelIntegrationsStatus(),
   };
 }
@@ -321,64 +210,43 @@ export function publicFlightResult(result: Record<string, unknown>) {
 
 
 /**
- * Semáforo de preços: menor preço final (R$) de cada dia, 3 dias antes e 3 depois da data pesquisada.
- * Guarda o resultado por 3 horas para não repetir a mesma consulta na companhia aérea.
+ * Semáforo de preços: menor preço REAL (por pessoa, só ida) visto pelo Skyscanner em cada dia,
+ * 3 dias antes e 3 depois da data pesquisada. Guarda por 3 horas para não repetir a consulta.
  */
 export async function precosDosDiasVizinhos(params: {
   originIata: string;
   destinationIata: string;
   departureDate: string;
-  returnDate?: string;
-  adults: number;
 }): Promise<{ available: boolean; dias: Array<{ date: string; minCents: number | null }> }> {
-  if (!process.env.DUFFEL_ACCESS_TOKEN) return { available: false, dias: [] };
+  if (!skyscannerConfigurado()) return { available: false, dias: [] };
   const o = params.originIata.toUpperCase().slice(0, 3);
   const d = params.destinationIata.toUpperCase().slice(0, 3);
-  const base = Date.parse(`${params.departureDate}T12:00:00Z`);
-  const estadia = params.returnDate ? Math.round((Date.parse(`${params.returnDate}T12:00:00Z`) - base) / 86400000) : null;
-  const hoje = new Date().toISOString().slice(0, 10);
-  const datas: string[] = [];
+  const datas = diasEmVolta(params.departureDate);
+  if (!datas.length) return { available: false, dias: [] };
+  const key = `sky-${o}-${d}-${datas[0]}-${datas[datas.length - 1]}`;
+  try {
+    const c = await adminDb.collection('flight_price_cache').doc(key).get();
+    if (c.exists) {
+      const v = c.data() as { dias: Array<{ date: string; minCents: number | null }>; at: string };
+      if (Date.now() - Date.parse(v.at) < 3 * 3600000 && Array.isArray(v.dias)) return { available: true, dias: v.dias };
+    }
+  } catch {
+    // segue sem cache
+  }
+  const mapa = await precosIndicativosSkyscanner(o, d, datas[0], datas[datas.length - 1]);
+  const dias = datas.map((date) => ({ date, minCents: mapa.get(date) ?? null }));
+  await adminDb.collection('flight_price_cache').doc(key).set({ dias, at: new Date().toISOString() }).catch(() => undefined);
+  return { available: true, dias };
+}
+
+/** Os 7 dias em volta da data escolhida (3 antes, a data, 3 depois), sem dias que já passaram. */
+export function diasEmVolta(data: string, hoje = new Date().toISOString().slice(0, 10)): string[] {
+  const base = Date.parse(`${data}T12:00:00Z`);
+  if (!Number.isFinite(base)) return [];
+  const out: string[] = [];
   for (let i = -3; i <= 3; i++) {
     const dt = new Date(base + i * 86400000).toISOString().slice(0, 10);
-    if (dt > hoje) datas.push(dt);
+    if (dt > hoje) out.push(dt);
   }
-  const umDia = async (date: string): Promise<{ date: string; minCents: number | null }> => {
-    const volta = estadia !== null && estadia >= 0 ? new Date(Date.parse(`${date}T12:00:00Z`) + estadia * 86400000).toISOString().slice(0, 10) : undefined;
-    const key = `${o}-${d}-${date}-${volta ?? 'ida'}-${params.adults}`;
-    try {
-      const c = await adminDb.collection('flight_price_cache').doc(key).get();
-      if (c.exists) {
-        const v = c.data() as { minCents: number | null; at: string };
-        if (Date.now() - Date.parse(v.at) < 3 * 3600000) return { date, minCents: v.minCents };
-      }
-    } catch {
-      // segue sem cache
-    }
-    try {
-      const r = await searchLiveFlightsIfConfigured({
-        originIata: o,
-        destinationIata: d,
-        departureDate: date,
-        returnDate: volta,
-        tripType: volta ? 'round_trip' : 'one_way',
-        adults: params.adults,
-      });
-      const precos = r.offers.map((x) => Number((x as { finalClientCents?: number | null }).finalClientCents)).filter((x) => x > 0);
-      const minCents = precos.length ? Math.min(...precos) : null;
-      await adminDb.collection('flight_price_cache').doc(key).set({ minCents, at: new Date().toISOString() }).catch(() => undefined);
-      return { date, minCents };
-    } catch {
-      return { date, minCents: null };
-    }
-  };
-  // Os 7 dias ao mesmo tempo, cada um com no máximo 28 s (a função tem 60 s).
-  const out = await Promise.all(
-    datas.map((date) =>
-      Promise.race([
-        umDia(date),
-        new Promise<{ date: string; minCents: number | null }>((ok) => setTimeout(() => ok({ date, minCents: null }), 28_000)),
-      ])
-    )
-  );
-  return { available: true, dias: out };
+  return out;
 }

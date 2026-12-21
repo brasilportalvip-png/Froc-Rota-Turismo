@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { isPlanActive } from '../api/_lib/merchant-status.ts';
 import { normalizeDuffelOffers, isoDurationMin } from '../api/_lib/duffel.ts';
-import { FlightOffers, resumoEscalas, duracao, textoDaOferta } from '../src/components/FlightOffers.tsx';
+import { FlightOffers, resumoEscalas, duracao } from '../src/components/FlightOffers.tsx';
 
 test('Plano com cobrança automática tem 4 dias de folga; cancelado não tem', () => {
   const agora = Date.parse('2026-11-26T12:00:00Z');
@@ -54,7 +54,7 @@ test('Tela de voos: mais barato, direto, escala e onde, e detalhe da volta', () 
   const ofertas = normalizeDuffelOffers([
     ofertaDuffel,
     { ...ofertaDuffel, id: 'off_dir', total_amount: '1300.00', slices: [ofertaDuffel.slices[1], ofertaDuffel.slices[1]] },
-  ] as never).map((o) => ({ ...o, finalClientCents: Math.round(Number(o.price.total) * 114) }));
+  ] as never).map((o) => ({ ...o, finalClientCents: Math.round(Number(o.price.total) * 100), deepLink: 'https://www.skyscanner.com.br/x', vendidoPor: 'Azul' }));
   const html = renderToStaticMarkup(
     <FlightOffers offers={ofertas as never} formatMoney={(c) => `R$ ${(c / 100).toFixed(2)}`} passageiros={1} onEscolher={() => {}} />
   );
@@ -63,9 +63,12 @@ test('Tela de voos: mais barato, direto, escala e onde, e detalhe da volta', () 
   assert.match(html, /1 escala/);
   assert.match(html, /CNF/);
   assert.match(html, /Volta/);
-  assert.match(html, /Quero este voo/);
+  // Compra no site de quem vende, nunca "Quero este voo" para um atendente confirmar
+  assert.doesNotMatch(html, /Quero este voo/);
+  assert.match(html, /Comprar em Azul/);
+  assert.match(html, /href="https:\/\/www.skyscanner.com.br\/x"/);
+  assert.match(html, /rel="sponsored noopener noreferrer"/);
   const t = ofertas[0].slices[0];
   assert.match(resumoEscalas(t as never), /1 escala.*CNF/);
   assert.equal(duracao(90), '1h 30min');
-  assert.match(textoDaOferta(ofertas[0] as never, 'R$ 1.026,00', 1), /conexão em CNF: espera 1h 30min, troca de avião/);
 });

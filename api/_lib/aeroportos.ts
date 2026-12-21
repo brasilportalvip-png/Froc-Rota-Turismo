@@ -1,7 +1,7 @@
 /**
  * Cidades e aeroportos para a busca de passagens: o cliente digita a CIDADE (ex.: "Natal", "São Paulo")
  * e o site usa o código certo. Cidades com mais de um aeroporto têm a opção "Todos os aeroportos"
- * (código de cidade da IATA, aceito pela Duffel: SAO, RIO, BHZ...).
+ * (código de cidade da IATA: SAO, RIO, BHZ...).
  */
 
 export interface Aeroporto {

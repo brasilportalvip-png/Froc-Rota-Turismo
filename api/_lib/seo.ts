@@ -295,7 +295,7 @@ ${identificacaoHtml()}
 <h2>Atendimento (SAC)</h2>
 <p>Atendemos pelo chat em tempo real do site e pelo e-mail ${contactLine()}. Confirmamos o recebimento na hora e respondemos em até 5 dias úteis. Se não resolvermos, você pode registrar reclamação em <a href="https://www.consumidor.gov.br" rel="noopener" target="_blank">consumidor.gov.br</a> ou no Procon do seu estado.</p>
 <h2>Passagens aéreas</h2>
-<p>Preços e horários de passagens vêm em tempo real dos fornecedores e podem mudar até a emissão. Tarifas em moeda estrangeira são mostradas em reais pela cotação oficial do Banco Central do dia, com a taxa de serviço da Froc Rota informada antes da compra.</p>
+<p>A Froc Rota não vende passagens. A busca compara preços reais de companhias aéreas e agências pelo parceiro afiliado Skyscanner; ao escolher um voo, você compra direto no site de quem vende, com o preço, as regras de bagagem e de cancelamento e o atendimento desse site. Os preços podem mudar até a compra. A Froc Rota pode receber comissão do parceiro, sem custo extra para você.</p>
 <h2>Passeios de parceiros afiliados</h2>
 <p>Algumas páginas mostram passeios da Viator e da GetYourGuide. Nesses casos a reserva, o pagamento, o cancelamento e o atendimento são feitos diretamente no site do parceiro, conforme as regras dele; a Froc Rota apenas indica o passeio e pode receber comissão por isso.</p>
 <h2>Anunciantes</h2>

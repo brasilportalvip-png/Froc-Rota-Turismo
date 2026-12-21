@@ -29,8 +29,19 @@ test('deep link (u) codificado e subId1 limpo', () => {
 test('aparece na área de passagens e na página do destino, como link patrocinado', () => {
   const viagens = ler('src/components/TravelAndConciergeSection.tsx');
   assert.match(viagens, /data-testid="skyscanner-trecho"/);
-  assert.match(viagens, /linkSkyscanner\(urlSkyscannerVoos\(originIata, destIata\), 'froc-viagens-voos'\)/);
+  assert.match(viagens, /urlSkyscannerVoos\(originIata, destIata, departureDate, tripType === 'round_trip' \? returnDate : undefined, Number\(adults\)\),\s*'froc-viagens-voos'/);
   const pv = ler('src/components/ParceirosViagem.tsx');
   assert.match(pv, /data-testid="skyscanner-destino"/);
   assert.match(pv, /linkSkyscanner\(urlSkyscannerVoos\(\), `froc-\$\{slug\}`\)/);
+});
+
+test('link com data: abre o Skyscanner no trecho, nas datas e com os passageiros escolhidos', () => {
+  assert.equal(
+    urlSkyscannerVoos('SAO', 'NAT', '2027-01-26', undefined, 2),
+    'https://www.skyscanner.com.br/transporte/passagens-aereas/sao/nat/270126/?adultsv2=2&cabinclass=economy&rtn=0'
+  );
+  assert.equal(
+    urlSkyscannerVoos('GRU', 'NAT', '2027-01-26', '2027-02-02', 1),
+    'https://www.skyscanner.com.br/transporte/passagens-aereas/gru/nat/270126/270202/?adultsv2=1&cabinclass=economy&rtn=1'
+  );
 });
