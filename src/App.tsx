@@ -290,7 +290,7 @@ function FrocRotaPlatform() {
     return () => window.removeEventListener(EVENTO_ABRIR_INDIQUE, abrir);
   }, []);
 
-  // Outras partes do site pedem para abrir o chat (ex.: "Quero este voo" na busca de passagens).
+  // Outras partes do site pedem para abrir o chat.
   useEffect(() => {
     const abrir = () => setShowChat(true);
     window.addEventListener('froc-abrir-chat', abrir);
