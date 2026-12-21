@@ -88,10 +88,12 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
   const [docExpires, setDocExpires] = useState('');
 
   // Flight alert form
-  const [alertOrigin, setAlertOrigin] = useState('GRU');
-  const [alertDest, setAlertDest] = useState('REC');
+  const [alertOrigin, setAlertOrigin] = useState('');
+  const [alertDest, setAlertDest] = useState('');
   const [alertTarget, setAlertTarget] = useState('1200');
   const [alertMadrugada, setAlertMadrugada] = useState(true);
+  // O Radar só funciona com a chave do Skyscanner: sem ela, não deixa criar alerta que nunca avisaria.
+  const [radarLigado, setRadarLigado] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!dbUser) return;
@@ -120,6 +122,7 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
           flightOrders: FlightOrder[];
           flightAlerts: FlightAlert[];
           notifications: NotificationItem[];
+          radarLigado?: boolean;
         }>('/api/tourist/hub'),
       ]);
 
@@ -132,6 +135,7 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
       setFlightOrders(hub.flightOrders || []);
       setFlightAlerts(hub.flightAlerts || []);
       setNotifications(hub.notifications || []);
+      setRadarLigado(Boolean(hub.radarLigado));
     } catch (err) {
       console.error(err);
     } finally {
@@ -604,6 +608,12 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
 
               {tab === 'flights' && (
                 <div className="space-y-6">
+                  {!radarLigado && (
+                    <p className="p-3 rounded-xl border border-[#111111]/15 bg-white text-xs text-[#111111]/75" data-testid="radar-desligado">
+                      O Radar de tarifas ainda não está ligado. Por enquanto, compare os preços na busca de passagens.
+                    </p>
+                  )}
+                  {radarLigado && (
                   <form
                     onSubmit={handleCreateFlightAlert}
                     className="p-4 rounded-xl bg-white border border-[#111111]/15 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
@@ -655,6 +665,7 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
                       <span>Criar Alerta</span>
                     </button>
                   </form>
+                  )}
 
                   <div className="space-y-2.5">
                     <h4 className="text-sm font-semibold text-[#111111]">
@@ -671,6 +682,15 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
                           </strong>{' '}
                           · Alvo: {formatMoney(al.targetPriceBrl * 100, currency)} ·{' '}
                           {al.includeMadrugada ? 'Inclui voos da madrugada' : 'Horário comercial'}
+                          {al.lastCheckedAt && (
+                            <span className="block text-[11px] text-[#111111]/60 mt-0.5" data-testid="radar-ultimo-preco">
+                              {al.lastPriceCents
+                                ? `Menor preço visto: ${formatMoney(al.lastPriceCents, 'BRL')} por pessoa${al.lastPriceDate ? ` em ${al.lastPriceDate.split('-').reverse().join('/')}` : ''}`
+                                : 'Sem preço encontrado nos próximos 60 dias'}
+                              {' · verificado em '}
+                              {new Date(al.lastCheckedAt).toLocaleDateString('pt-BR')}
+                            </span>
+                          )}
                         </span>
                         <button
                           type="button"
@@ -715,6 +735,11 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
                             )}
                           </div>
                           <p className="text-[#111111]/70">{n.body}</p>
+                          {n.link && /^https:\/\//.test(n.link) && (
+                            <a href={n.link} target="_blank" rel="sponsored noopener noreferrer" className="inline-block text-[11px] font-bold text-[#111111] underline">
+                              Ver o voo no site parceiro ↗
+                            </a>
+                          )}
                         </div>
                       ))
                     )}

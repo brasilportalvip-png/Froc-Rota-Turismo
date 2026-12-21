@@ -161,13 +161,27 @@ export async function searchLiveFlightsIfConfigured(params: {
       integrations: getTravelIntegrationsStatus(),
     };
   }
-  let offers = await buscarVoosSkyscanner({
-    originIata: params.originIata.toUpperCase().slice(0, 3),
-    destinationIata: params.destinationIata.toUpperCase().slice(0, 3),
-    departureDate: params.departureDate,
-    returnDate: params.tripType === 'round_trip' ? params.returnDate : undefined,
-    adults: params.adults,
-  });
+  let offers: Awaited<ReturnType<typeof buscarVoosSkyscanner>>;
+  try {
+    offers = await buscarVoosSkyscanner({
+      originIata: params.originIata.toUpperCase().slice(0, 3),
+      destinationIata: params.destinationIata.toUpperCase().slice(0, 3),
+      departureDate: params.departureDate,
+      returnDate: params.tripType === 'round_trip' ? params.returnDate : undefined,
+      adults: params.adults,
+    });
+  } catch (e) {
+    // Chave errada, ainda não liberada ou Skyscanner fora do ar: o cliente nunca vê erro, vê o botão para comparar no parceiro.
+    console.error('Skyscanner busca:', e);
+    return {
+      connected: false,
+      provider: 'Skyscanner',
+      offers: [],
+      radarOpportunities: [],
+      message: 'Compare os preços reais deste trecho nos parceiros abaixo. A compra é feita direto no site de quem vende.',
+      integrations: getTravelIntegrationsStatus(),
+    };
+  }
   if (params.madrugadaOnly) offers = offers.filter((o) => isMadrugada(o.departureAt));
   return {
     connected: true,
@@ -233,7 +247,13 @@ export async function precosDosDiasVizinhos(params: {
   } catch {
     // segue sem cache
   }
-  const mapa = await precosIndicativosSkyscanner(o, d, datas[0], datas[datas.length - 1]);
+  let mapa: Map<string, number>;
+  try {
+    mapa = await precosIndicativosSkyscanner(o, d, datas[0], datas[datas.length - 1]);
+  } catch (e) {
+    console.error('Skyscanner semáforo:', e);
+    return { available: false, dias: [] };
+  }
   const dias = datas.map((date) => ({ date, minCents: mapa.get(date) ?? null }));
   await adminDb.collection('flight_price_cache').doc(key).set({ dias, at: new Date().toISOString() }).catch(() => undefined);
   return { available: true, dias };

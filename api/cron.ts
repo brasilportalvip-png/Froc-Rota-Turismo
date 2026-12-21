@@ -7,11 +7,13 @@ import { adminDb } from './_lib/firebase-admin.js';
 import { listarParaAdmin, statusPagamentoMercadoPago, type Db as IndicacaoDb } from './_lib/indicacao.js';
 import { pingIndexNow } from './_lib/seo.js';
 import { fotosDosDestinos, TODOS_OS_SLUGS } from './_lib/fotos.js';
+import { rodarRadar } from './_lib/radar.js';
 
 /**
  * Rotinas automáticas diárias (Vercel Cron, ver vercel.json):
  *  - /api/cron/jornal  → jornal diário (5 matérias originais)
  *  - /api/cron/agentes → agentes: planos/anúncios, financeiro, anti-fraude, relatório executivo
+ *  - /api/cron/radar   → Radar de tarifas: confere o preço real de cada alerta e avisa o cliente
  * A Vercel manda "Authorization: Bearer <CRON_SECRET>". Sem esse segredo ninguém de fora dispara.
  */
 export function isAuthorizedCron(authHeader: string | undefined, secret: string | undefined): boolean {
@@ -55,6 +57,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         .then((f) => Object.values(f).filter(Boolean).length)
         .catch(() => -1);
       sendJson(res, 200, { ok: true, job, result: r, fotosProntas: fotos, indicacoes });
+      return;
+    }
+    if (job === 'radar') {
+      const r = await rodarRadar(45_000);
+      sendJson(res, 200, { ok: true, job, ...r });
       return;
     }
     sendJson(res, 400, { error: 'Rotina desconhecida.' });
