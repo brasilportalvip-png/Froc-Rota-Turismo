@@ -11,7 +11,7 @@ test('link de rastreamento é o da conta Froc Rota na Impact', () => {
 });
 
 test('trecho já escolhido quando há dois aeroportos válidos', () => {
-  assert.equal(urlSkyscannerVoos('gru', 'REC'), 'https://www.skyscanner.com.br/flights/GRU/REC/');
+  assert.equal(urlSkyscannerVoos('gru', 'REC'), 'https://www.skyscanner.com.br/transport/flights/gru/rec/');
   assert.equal(urlSkyscannerVoos('GRU', 'GRU'), 'https://www.skyscanner.com.br/');
   assert.equal(urlSkyscannerVoos('São Paulo', 'REC'), 'https://www.skyscanner.com.br/');
   assert.equal(urlSkyscannerVoos(), 'https://www.skyscanner.com.br/');
@@ -38,10 +38,15 @@ test('aparece na área de passagens e na página do destino, como link patrocina
 test('link com data: abre o Skyscanner no trecho, nas datas e com os passageiros escolhidos', () => {
   assert.equal(
     urlSkyscannerVoos('SAO', 'NAT', '2027-01-26', undefined, 2),
-    'https://www.skyscanner.com.br/transporte/passagens-aereas/sao/nat/270126/?adultsv2=2&cabinclass=economy&rtn=0'
+    'https://www.skyscanner.com.br/transport/flights/saoa/nat/270126/?adultsv2=2&cabinclass=economy&rtn=0'
   );
   assert.equal(
     urlSkyscannerVoos('GRU', 'NAT', '2027-01-26', '2027-02-02', 1),
-    'https://www.skyscanner.com.br/transporte/passagens-aereas/gru/nat/270126/270202/?adultsv2=1&cabinclass=economy&rtn=1'
+    'https://www.skyscanner.com.br/transport/flights/gru/nat/270126/270202/?adultsv2=1&cabinclass=economy&rtn=1'
   );
+});
+
+test('cidades com vários aeroportos usam o código de cidade do Skyscanner (SAO = saoa, RIO = rioa)', () => {
+  assert.match(urlSkyscannerVoos('RIO', 'SAO', '2027-03-10'), /\/transport\/flights\/rioa\/saoa\/270310\//);
+  assert.match(urlSkyscannerVoos('NAT', 'PAR'), /\/transport\/flights\/nat\/pari\/$/);
 });
