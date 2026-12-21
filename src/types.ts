@@ -200,6 +200,10 @@ export interface FlightAlert {
   includeMadrugada: boolean;
   active: boolean;
   createdAt: string;
+  /** Última verificação do Radar (preço real por pessoa, só ida, e o dia dele). */
+  lastCheckedAt?: string;
+  lastPriceCents?: number | null;
+  lastPriceDate?: string | null;
 }
 
 export interface FlightOrder {
@@ -234,6 +238,8 @@ export interface NotificationItem {
   body: string;
   read: boolean;
   createdAt: string;
+  /** Link do aviso (ex.: voo no site parceiro). */
+  link?: string;
 }
 
 export interface PricingRule {

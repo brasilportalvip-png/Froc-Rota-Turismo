@@ -1,3 +1,4 @@
+import { skyscannerConfigurado } from './skyscanner.js';
 import { adminDb } from './firebase-admin.js';
 import { assetParaFotoReal } from './fotos.js';
 import { nextSeqId } from './firestore-helpers.js';
@@ -1179,6 +1180,9 @@ export async function ensurePopupsSeeded(): Promise<void> {
   }
 }
 
+/** Pop-ups que prometem alerta de preço (só fazem sentido com o Radar ligado). */
+export const POPUPS_DO_RADAR = ['POP-006', 'POP-007'];
+
 export async function listActivePopups(): Promise<PopupTemplateDoc[]> {
   const today = new Date().toISOString().slice(0, 10);
   const snap = await adminDb
@@ -1190,7 +1194,10 @@ export async function listActivePopups(): Promise<PopupTemplateDoc[]> {
     .map((d) => d.data() as PopupTemplateDoc)
     .sort((a, b) => a.code.localeCompare(b.code));
 
+  // Pop-ups do Radar de tarifas só aparecem quando o Radar funciona de verdade (chave do Skyscanner na Vercel).
+  const radarLigado = skyscannerConfigurado();
   return rows
+    .filter((p) => radarLigado || !POPUPS_DO_RADAR.includes(p.code))
     .filter((p) => {
       const afterStart = !p.validFrom || p.validFrom <= today;
       const beforeEnd = !p.validUntil || p.validUntil >= today;

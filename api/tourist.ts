@@ -8,6 +8,7 @@ import { askFrocRotaAI } from './_lib/ai.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { hasAdminPermission, authenticateRequest } from './_lib/auth.js';
 import { getAllDocs, nextSeqId } from './_lib/firestore-helpers.js';
+import { skyscannerConfigurado } from './_lib/skyscanner.js';
 import {
   analyzeIdentityWithAI,
   cpfHash,
@@ -682,6 +683,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         flightOrders: sortDesc(ordersSnap.docs.map((d) => d.data() as Record<string, unknown>)),
         flightAlerts: sortDesc(alertsSnap.docs.map((d) => d.data() as Record<string, unknown>)),
         notifications: sortDesc(notifsSnap.docs.map((d) => d.data() as Record<string, unknown>)).slice(0, 40),
+        radarLigado: skyscannerConfigurado(),
       });
     } catch (error) {
       console.error('GET /api/tourist/hub error:', error);
@@ -757,6 +759,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         targetPriceBrl?: number;
         includeMadrugada?: boolean;
       }>(req);
+      if (!skyscannerConfigurado()) {
+        sendJson(res, 503, { error: 'O Radar de tarifas ainda não está ligado.' });
+        return;
+      }
       if (!body.originIata || !body.destinationIata || !body.targetPriceBrl) {
         sendJson(res, 400, { error: 'Origem, destino IATA e preço alvo são obrigatórios.' });
         return;

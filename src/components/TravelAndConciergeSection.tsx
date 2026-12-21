@@ -18,8 +18,9 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
 
   // Travel search state
   const [tripType, setTripType] = useState<'one_way' | 'round_trip' | 'multi_city'>('round_trip');
-  const [originIata, setOriginIata] = useState('SAO');
-  const [destIata, setDestIata] = useState('REC');
+  // Origem e destino começam em branco: o cliente escolhe de onde sai e para onde vai.
+  const [originIata, setOriginIata] = useState('');
+  const [destIata, setDestIata] = useState('');
   const [departureDate, setDepartureDate] = useState(
     new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
   );
@@ -28,6 +29,8 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
   );
   const [adults, setAdults] = useState('2');
   const [madrugadaOnly, setMadrugadaOnly] = useState(false);
+  // Sininho (alerta) e filtro da madrugada só aparecem quando a busca traz preços reais (chave do Skyscanner na Vercel).
+  const [radarLigado, setRadarLigado] = useState(false);
   // Semáforo de preços dos dias perto da data escolhida
   const [semaforo, setSemaforo] = useState<{
     loading: boolean;
@@ -116,6 +119,10 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
   const resultadoValido = flightResponse && flightResponse.chave === chaveAtual ? flightResponse : null;
 
   const pesquisar = async (dep: string, ret: string | undefined) => {
+    if (!/^[A-Z]{3}$/.test(originIata) || !/^[A-Z]{3}$/.test(destIata)) {
+      notify('Escolha de onde você sai e para onde vai.', 'error');
+      return;
+    }
     if (originIata === destIata) {
       notify('Origem e destino são iguais. Escolha outra cidade.', 'error');
       return;
@@ -138,6 +145,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
         }),
       });
       setFlightResponse({ ...res, chave });
+      if (res.connected) setRadarLigado(true);
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Erro ao consultar voos.', 'error');
     } finally {
@@ -274,6 +282,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
               ))}
             </div>
 
+            {radarLigado && (
             <label className="inline-flex items-center gap-2 text-xs font-bold text-[#111111] px-3 py-1.5 rounded-xl border border-[#FF1493]/40 bg-[#FF1493]/5 cursor-pointer">
               <input
                 type="checkbox"
@@ -284,6 +293,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
               <Moon className="w-3.5 h-3.5 text-[#FF1493]" />
               <span>🌙 Priorizar Radar da Madrugada (00h–05h59)</span>
             </label>
+            )}
           </div>
 
           <form
@@ -368,6 +378,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
                 <Plane className="w-3.5 h-3.5" />
                 <span>{searchingFlights ? 'Consultando...' : 'Consultar'}</span>
               </button>
+              {radarLigado && (
               <button
                 type="button"
                 onClick={handleQuickFlightAlert}
@@ -376,6 +387,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
               >
                 <BellRing className="w-4 h-4" />
               </button>
+              )}
             </div>
           </form>
 
@@ -528,7 +540,7 @@ export const TravelAndConciergeSection: React.FC<{ parte?: 'tudo' | 'voos' | 'co
             >
               <div>
                 <div className="text-sm font-bold text-[#111111]">
-                  Comparar {originIata} → {destIata} no Skyscanner ↗
+                  {originIata && destIata ? `Comparar ${originIata} → ${destIata} no Skyscanner ↗` : 'Comparar passagens no Skyscanner ↗'}
                 </div>
                 <div className="text-[11px] text-[#111111]/70 mt-0.5">
                   Compara as companhias aéreas e agências de uma vez (LATAM, GOL, Azul e outras).
