@@ -1061,10 +1061,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   // POST /api/travel/orders (Server-Authoritative Fare Verification + Idempotent)
-  // Emissão automática de passagens fica desligada até a conta Duffel estar em produção com pagamento
-  // integrado. Hoje o cliente escolhe o voo e a equipe emite pelo atendimento (botão "Quero este voo").
+  // A Froc Rota não vende passagens: o cliente compra no site do parceiro (botão "Comprar em ..." da busca).
   if (req.method === 'POST' && route === '/travel/orders' && process.env.FLIGHT_ORDERS_ENABLED !== 'true') {
-    sendJson(res, 503, { error: 'Compra online de passagens em breve. Use "Quero este voo" para a equipe emitir para você.' });
+    sendJson(res, 503, { error: 'A Froc Rota não vende passagens. Na busca de passagens, toque em "Comprar em ..." para comprar direto no site de quem vende.' });
     return;
   }
   if (req.method === 'POST' && route === '/travel/orders') {
