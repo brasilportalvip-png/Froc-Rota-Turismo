@@ -227,7 +227,29 @@ async function post<T>(path: string, body: unknown, ms: number): Promise<T> {
 }
 
 /** Busca ao vivo: cria a pesquisa e acompanha até completar (no máximo ~22 s). */
+/** Aeroporto principal de cada cidade com vários aeroportos: usado se a API recusar o código da cidade. */
+export const AEROPORTO_PRINCIPAL: Record<string, string> = {
+  SAO: 'GRU', RIO: 'GIG', BHZ: 'CNF', PAR: 'CDG', LON: 'LHR', NYC: 'JFK', ROM: 'FCO', MIL: 'MXP', BUE: 'EZE',
+};
+
 export async function buscarVoosSkyscanner(params: {
+  originIata: string;
+  destinationIata: string;
+  departureDate: string;
+  returnDate?: string;
+  adults: number;
+}): Promise<OfertaAfiliada[]> {
+  try {
+    return await buscarVoosSkyscannerUmaVez(params);
+  } catch (e) {
+    const o = AEROPORTO_PRINCIPAL[params.originIata];
+    const d = AEROPORTO_PRINCIPAL[params.destinationIata];
+    if (!o && !d) throw e;
+    return buscarVoosSkyscannerUmaVez({ ...params, originIata: o || params.originIata, destinationIata: d || params.destinationIata });
+  }
+}
+
+async function buscarVoosSkyscannerUmaVez(params: {
   originIata: string;
   destinationIata: string;
   departureDate: string;
@@ -280,6 +302,17 @@ export function lerCotacoes(
 
 export async function precosIndicativosSkyscanner(origem: string, destino: string, de: string, ate: string): Promise<Map<string, number>> {
   if (!skyscannerConfigurado()) return new Map();
+  try {
+    return await indicativosUmaVez(origem, destino, de, ate);
+  } catch (e) {
+    const o = AEROPORTO_PRINCIPAL[origem];
+    const d = AEROPORTO_PRINCIPAL[destino];
+    if (!o && !d) throw e;
+    return indicativosUmaVez(o || origem, d || destino, de, ate);
+  }
+}
+
+async function indicativosUmaVez(origem: string, destino: string, de: string, ate: string): Promise<Map<string, number>> {
   const a = dataSky(de);
   const b = dataSky(ate);
   const r = await post<{ content?: Parameters<typeof lerCotacoes>[0] }>(
