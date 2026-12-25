@@ -73,7 +73,7 @@ export const FrocRotaAIModal: React.FC<FrocRotaAIModalProps> = ({
       });
       setResult(res);
       if (dbUser && saveItinerary && res.suggestedItinerary.length > 0) {
-        notify('Roteiro salvo automaticamente em Minha Conta.', 'success');
+        notify('Roteiro salvo automaticamente em Minhas Viagens.', 'success');
       }
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Falha na Froc Rota AI.', 'error');

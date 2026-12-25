@@ -13,14 +13,14 @@ export const OWNER_RULES = [
   'A Froc Rota NÃO cobra comissão sobre reservas de anunciantes: o anunciante paga só o plano mensal e o valor da reserva cai inteiro na conta Mercado Pago dele (menos as taxas do próprio Mercado Pago). Não existe leilão de comissão.',
   'Parceiro só anuncia depois da verificação feita pela IA (documento CPF/CNPJ válido, CPF igual ao do responsável verificado, cadastro coerente).',
   'Anúncio só fica no ar com parceiro verificado + plano pago em dia + conta Mercado Pago conectada.',
-  'Três painéis: Admin (dono e sub-admins), Usuário/Turista (Minha Conta) e Anunciante (Portal do Parceiro).',
+  'Três painéis: Admin (dono e sub-admins), Usuário/Turista (botão Minhas Viagens) e Anunciante (Portal do Parceiro).',
   'O jornal publica matérias originais de viagem; a geração automática diária pode ser ligada ou desligada pela equipe.',
   'Agentes nunca executam pagamento, reembolso, cancelamento ou mudança de repasse sem aprovação humana.',
 ];
 
 export const SITE_MAP = [
   'Página inicial: destinos nacionais, marketplace (experiências, gastronomia, hospedagem), passagens aéreas, concierge, jornal diário, chat com IA.',
-  'Minha Conta (turista): reservas, favoritos, roteiros, documentos de viagem, alertas de voo, notificações, verificação de identidade.',
+  'Minhas Viagens (turista): reservas, favoritos, roteiros, documentos de viagem, alertas de voo, notificações, verificação de identidade.',
   'Portal do Parceiro: cadastro comercial, verificação, plano e assinatura, conexão Mercado Pago, anúncios, horários/vagas, reservas recebidas, avaliações, campanhas.',
   'Painel Admin: visão geral, parceiros, verificações de identidade, planos, regras de preço, finanças, agentes, jornal, pop-ups, auditoria.',
 ];

@@ -8,6 +8,10 @@
 const env: Record<string, string | undefined> = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 export const FROC_X_URL = (env.VITE_FROC_X_URL || 'https://froc-x-uber.vercel.app').replace(/\/+$/, '');
 
+/** Inauguração do Froc X (mesma data do app): quem se cadastra antes vira membro fundador. */
+export const FROC_X_INAUGURACAO = new Date('2027-03-10T00:00:00-03:00');
+export const frocXInaugurado = (agora: Date = new Date()) => agora.getTime() >= FROC_X_INAUGURACAO.getTime();
+
 export interface PontoFrocX {
   nome: string;
   lat?: number | null;
