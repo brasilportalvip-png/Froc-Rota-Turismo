@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Calendar, ShieldCheck } from 'lucide-react';
 import { EditorialPost } from '../types.ts';
 import { ResilientImage } from './ResilientImage.tsx';
+import { arrumarMateria } from '../../api/_lib/texto-materia.ts';
 import { jornalEmDia } from '../../api/_lib/jornal-em-dia.ts';
 import { FotoCredito } from './FotoCredito.tsx';
 import { trackText } from '../lib/intent.ts';
@@ -118,7 +119,7 @@ export const EditorialDailySection: React.FC<EditorialDailySectionProps> = ({ in
                     </a>
                   </h3>
                   <p className="text-xs text-[#111111]/75 line-clamp-3 leading-relaxed">
-                    {post.summary || post.body.replace(/^##\s.*$/gm, '').slice(0, 160)}
+                    {post.summary || arrumarMateria(post.body).replace(/^##\s.*$/gm, '').slice(0, 160)}
                   </p>
                 </div>
               </div>
@@ -171,7 +172,7 @@ export const EditorialDailySection: React.FC<EditorialDailySectionProps> = ({ in
               </h3>
               {selectedPost.summary && <p className="text-sm font-semibold text-[#111111]/80">{selectedPost.summary}</p>}
               <div className="pt-4 border-t border-[#111111]/10 text-sm text-[#111111] leading-relaxed space-y-3">
-                {selectedPost.body
+                {arrumarMateria(selectedPost.body)
                   .split(/\n+/)
                   .map((l) => l.trim())
                   .filter(Boolean)
@@ -187,7 +188,7 @@ export const EditorialDailySection: React.FC<EditorialDailySectionProps> = ({ in
               </div>
               {selectedPost.keywordsJson?.length > 0 && (
                 <div className="pt-4 border-t border-[#111111]/10 text-xs text-[#111111]/65">
-                  <strong>SEO:</strong> {selectedPost.keywordsJson.join(' · ')}
+                  <strong>Assuntos:</strong> {selectedPost.keywordsJson.join(' · ')}
                 </div>
               )}
               <div className="pt-4 border-t border-[#111111]/10 flex justify-end gap-2">

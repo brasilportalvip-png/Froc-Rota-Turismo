@@ -801,7 +801,7 @@ export const MerchantPortal: React.FC<MerchantPortalProps> = ({
                       )}
                     </li>
                     <li className="flex flex-wrap items-center justify-between gap-2">
-                      <span>{merchant.mpOauthConnected ? '✅' : '⏳'} 3. Conta Mercado Pago conectada (recebe as reservas com split automático)</span>
+                      <span>{merchant.mpOauthConnected ? '✅' : '⏳'} 3. Conta Mercado Pago conectada (o valor das reservas cai direto nela)</span>
                       {!merchant.mpOauthConnected && (
                         <button
                           type="button"

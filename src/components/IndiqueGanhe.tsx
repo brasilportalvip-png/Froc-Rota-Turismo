@@ -203,26 +203,7 @@ export const IndiqueGanheBotaoTopo: React.FC<{ variante?: 'topo' | 'barra' }> = 
 };
 
 /* ------------------------------------------------------------------ */
-/* 3) Aba lateral fixa (sempre à mão, em qualquer parte da página)     */
-/* ------------------------------------------------------------------ */
-export const IndiqueGanheAbaLateral: React.FC<{ escondido: boolean }> = ({ escondido }) => {
-  const info = useInfoIndicacao();
-  if (!info?.ativo || escondido) return null;
-  return (
-    <button
-      type="button"
-      onClick={abrirIndiqueGanhe}
-      aria-label={`Indique e ganhe ${info.percentual}% — abrir`}
-      className="ig-botao fixed right-0 top-[38%] z-[55] rounded-l-2xl rounded-r-none border-r-0 px-2 py-4 text-xs font-extrabold inline-flex flex-col items-center gap-2"
-    >
-      <span aria-hidden="true" className="text-lg">🎁</span>
-      <span className="ig-aba-lateral tracking-wider">Ganhe {info.percentual}%</span>
-    </button>
-  );
-};
-
-/* ------------------------------------------------------------------ */
-/* 4) Pop-up (no máximo a cada 2 dias, um pop-up por vez)              */
+/* 3) Pop-up (no máximo a cada 2 dias, um pop-up por vez)              */
 /* ------------------------------------------------------------------ */
 const POPUP_KEY = 'froc_indique_popup_v1';
 const POPUP_A_CADA = 2 * 86400000;

@@ -343,7 +343,7 @@ export const READY_POPUP_MODELS: SeedPopupModel[] = [
   {
     code: 'POP-015',
     title: 'Anuncie sua Pousada ou Hotel por R$ 100',
-    description: 'Plano Básico 30 dias com calendário de diárias e pagamento Split seguro.',
+    description: 'Plano Básico 30 dias com calendário de diárias e pagamento direto na sua conta Mercado Pago.',
     ctaLabel: 'Cadastrar hospedagem',
     targetAction: 'modal:merchant',
     category: 'Hospedagens',
@@ -1183,16 +1183,24 @@ export async function ensurePopupsSeeded(): Promise<void> {
 /** Pop-ups que prometem alerta de preço (só fazem sentido com o Radar ligado). */
 export const POPUPS_DO_RADAR = ['POP-006', 'POP-007'];
 
+/**
+ * A biblioteca foi gravada mais de uma vez no primeiro acesso, então o mesmo modelo existe repetido no banco.
+ * Vale um por código; se qualquer cópia foi desligada no Painel, o pop-up fica desligado.
+ */
+export function umPorCodigo<T extends { code: string; id?: number; active?: boolean }>(lista: T[]): T[] {
+  const porCodigo = new Map<string, T>();
+  for (const p of [...lista].sort((a, b) => Number(a.id || 0) - Number(b.id || 0))) {
+    const atual = porCodigo.get(p.code);
+    if (!atual) porCodigo.set(p.code, p);
+    else if (atual.active !== false && p.active === false) porCodigo.set(p.code, p);
+  }
+  return [...porCodigo.values()].sort((a, b) => String(a.code).localeCompare(String(b.code)));
+}
+
 export async function listActivePopups(): Promise<PopupTemplateDoc[]> {
   const today = new Date().toISOString().slice(0, 10);
-  const snap = await adminDb
-    .collection('popup_templates')
-    .where('active', '==', true)
-    .get();
-
-  const rows = snap.docs
-    .map((d) => d.data() as PopupTemplateDoc)
-    .sort((a, b) => a.code.localeCompare(b.code));
+  const snap = await adminDb.collection('popup_templates').get();
+  const rows = umPorCodigo(snap.docs.map((d) => d.data() as PopupTemplateDoc)).filter((p) => p.active === true);
 
   // Pop-ups do Radar de tarifas só aparecem quando o Radar funciona de verdade (chave do Skyscanner na Vercel).
   const radarLigado = skyscannerConfigurado();
@@ -1203,6 +1211,12 @@ export async function listActivePopups(): Promise<PopupTemplateDoc[]> {
       const beforeEnd = !p.validUntil || p.validUntil >= today;
       return afterStart && beforeEnd;
     })
-    .map((p) => ({ ...p, imageUrl: assetParaFotoReal(p.imageUrl), createdByEmail: null }));
+    .map((p) => ({
+      ...p,
+      // Texto antigo ainda gravado no banco.
+      description: String(p.description || '').replace('pagamento Split seguro', 'pagamento direto na sua conta Mercado Pago'),
+      imageUrl: assetParaFotoReal(p.imageUrl),
+      createdByEmail: null,
+    }));
 }
 

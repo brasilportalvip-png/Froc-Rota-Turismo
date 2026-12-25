@@ -32,7 +32,7 @@ import { publicIdentityStatus, IdentityCheckDoc } from './_lib/identity.js';
 import { refreshMerchantListingsVisibility } from './_lib/merchant-status.js';
 import { getGoogleBusinessOAuthConfig, getMercadoPagoOAuthConfig } from './_lib/oauth.js';
 import { getPaymentGatewayStatus } from './_lib/payment.js';
-import { SELECTABLE_POPUP_CATEGORIES } from './_lib/popups.js';
+import { SELECTABLE_POPUP_CATEGORIES, umPorCodigo } from './_lib/popups.js';
 import { getSecurityPostureSnapshot } from './_lib/security.js';
 import { cancelCardSubscription } from './_lib/mp-marketplace.js';
 import { recalcularNotas } from './_lib/notas.js';
@@ -401,7 +401,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         body:
           decision === 'approved'
             ? 'Pronto! Você já pode reservar e anunciar na Froc Rota.'
-            : 'Envie novamente a foto do documento e a selfie em Minha Conta.',
+            : 'Envie novamente a foto do documento e a selfie em Minhas Viagens.',
         kind: 'security',
         createdAt: nowIso,
       });
@@ -1073,8 +1073,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const ctx = await requireAdminContext(req, res, 'editorial');
     if (!ctx) return;
     try {
-      const popups = await getAllDocs<{ code: string }>('popup_templates');
-      popups.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+      const popups = umPorCodigo(await getAllDocs<{ code: string; id?: number; active?: boolean }>('popup_templates'));
       sendJson(res, 200, { popups, categories: SELECTABLE_POPUP_CATEGORIES });
     } catch {
       sendJson(res, 500, { error: 'Erro ao carregar biblioteca de pop-ups.' });
@@ -1206,7 +1205,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           : {}),
       };
 
-      await docSnap.ref.update(updates);
+      // O mesmo modelo pode estar repetido no banco: a mudança vale para todas as cópias.
+      const copias = await adminDb.collection('popup_templates').where('code', '==', existing.code).get();
+      const lote = adminDb.batch();
+      copias.docs.forEach((d) => lote.update(d.ref, updates));
+      await lote.commit();
       await recordAuditLog({
         actorUserId: ctx.dbUser.id,
         actorEmail: ctx.dbUser.email,

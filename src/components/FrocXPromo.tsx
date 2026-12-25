@@ -1,8 +1,7 @@
 import React, { useMemo } from 'react';
-import { FROC_X_URL } from '../lib/frocX.ts';
+import { FROC_X_INAUGURACAO, FROC_X_URL } from '../lib/frocX.ts';
 
-/** Inauguração do Froc X (mesma data do app): quem se cadastra antes vira membro fundador. */
-export const FROC_X_INAUGURACAO = new Date('2027-03-10T00:00:00-03:00');
+export { FROC_X_INAUGURACAO };
 
 export function diasAteInauguracao(agora: Date = new Date()): number {
   return Math.max(0, Math.ceil((FROC_X_INAUGURACAO.getTime() - agora.getTime()) / 86400000));
@@ -33,7 +32,13 @@ export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
       <div className="grid grid-cols-1 lg:grid-cols-12">
         <div className="lg:col-span-7 p-6 md:p-10 space-y-5">
           <div className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-[#39FF14]">🚗 Novo na família Froc</div>
-          <h2 id="froc-x-titulo" className="text-3xl md:text-5xl font-extrabold leading-tight">
+          <div data-testid="froc-x-nome">
+            <div className="font-display text-6xl md:text-8xl font-extrabold leading-none tracking-tight">
+              Froc <span className="text-[#FFD700]">X</span>
+            </div>
+            <div className="mt-2 text-sm md:text-base font-bold text-white/85">O app de corridas, caronas e fretes da Froc</div>
+          </div>
+          <h2 id="froc-x-titulo" className="text-2xl md:text-4xl font-extrabold leading-tight">
             Chegou ao destino?
             <span className="block text-[#FFD700]">Seu motorista também.</span>
           </h2>
@@ -62,7 +67,7 @@ export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
               data-testid="froc-x-cadastro"
               className="inline-flex items-center justify-center min-h-[52px] px-6 rounded-2xl bg-[#39FF14] text-[#111111] text-sm font-extrabold shadow-[0_0_24px_rgba(57,255,20,0.45)] hover:brightness-110"
             >
-              {inaugurado ? 'Criar minha conta grátis →' : 'Quero ser fundador: criar conta grátis →'}
+              {inaugurado ? 'Criar conta grátis no Froc X →' : 'Ser fundador do Froc X: conta grátis →'}
             </a>
             <a
               href={link('/seja-motorista')}
@@ -71,7 +76,7 @@ export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
               data-testid="froc-x-motorista"
               className="inline-flex items-center justify-center min-h-[52px] px-6 rounded-2xl bg-[#FFD700] text-[#111111] text-sm font-extrabold hover:brightness-105"
             >
-              Sou motorista: quero ganhar dinheiro
+              Quero ser motorista Froc X
             </a>
           </div>
           <p className="text-[11px] text-white/55">
@@ -82,10 +87,10 @@ export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
 
         <div className="lg:col-span-5 p-6 md:p-10 bg-gradient-to-br from-[#1a1a1d] to-[#0b0b0c] border-t lg:border-t-0 lg:border-l border-white/10 flex flex-col justify-center gap-4">
           {inaugurado ? (
-            <div className="text-2xl font-extrabold text-[#39FF14]">Já está funcionando! 🎉</div>
+            <div className="text-2xl font-extrabold text-[#39FF14]">O Froc X já está funcionando! 🎉</div>
           ) : (
             <>
-              <div className="text-xs font-bold text-white/70 uppercase tracking-wide">Faltam para a inauguração</div>
+              <div className="text-xs font-bold text-white/70 uppercase tracking-wide">Faltam para a inauguração do Froc X</div>
               <div className="flex items-baseline gap-2">
                 <span className="text-6xl md:text-7xl font-extrabold text-[#FFD700] font-mono-tabular" data-testid="froc-x-dias">
                   {dias}

@@ -26,7 +26,6 @@ import { AdvertiserCampaign } from './components/AdvertiserCampaign.tsx';
 import { firstName, greeting, trackText } from './lib/intent.ts';
 import { capturarCodigoDaUrl, EVENTO_ABRIR_INDIQUE } from './lib/indicacao.ts';
 import {
-  IndiqueGanheAbaLateral,
   IndiqueGanheBanner,
   IndiqueGanheBotaoTopo,
   IndiqueGanheFaixa,
@@ -308,11 +307,11 @@ function FrocRotaPlatform() {
     if (!dbUser) return; // espera o login carregar
     retornoPagamento.current = true;
     if (pagamento === 'failed') {
-      notify(`O pagamento da reserva ${codigo} não foi concluído. Você pode tentar de novo em "Minha conta" enquanto o prazo estiver valendo.`, 'error');
+      notify(`O pagamento da reserva ${codigo} não foi concluído. Você pode tentar de novo em "Minhas Viagens" enquanto o prazo estiver valendo.`, 'error');
     } else if (pagamento === 'pending') {
       notify(`Pagamento da reserva ${codigo} em processamento. Avisaremos assim que o Mercado Pago confirmar.`, 'info');
     } else {
-      notify(`Recebemos o retorno do pagamento da reserva ${codigo}. A confirmação aparece em "Minha conta" em instantes.`, 'success');
+      notify(`Recebemos o retorno do pagamento da reserva ${codigo}. A confirmação aparece em "Minhas Viagens" em instantes.`, 'success');
     }
     setShowAccount(true);
     params.delete('booking');
@@ -1109,7 +1108,7 @@ function FrocRotaPlatform() {
               <p className="text-sm text-[#111111]/75 leading-relaxed">
                 Planos a partir de R$ 100,00 por mês com cobrança automática no cartão, cadastro
                 verificado (anti-fraude), calendário de vagas, Central de Marketing IA e recebimento
-                direto pelo Mercado Pago com split automático.
+                direto na sua conta Mercado Pago.
               </p>
             </div>
             <button
@@ -1296,7 +1295,6 @@ function FrocRotaPlatform() {
         blocked={hasOpenOverlay || intentVisible || campanhaVisivel}
         onVisibleChange={setIndiqueVisivel}
       />
-      <IndiqueGanheAbaLateral escondido={hasOpenOverlay || indiqueVisivel} />
       <PromoPopupEngine
         blockedByOverlay={hasOpenOverlay || intentVisible || campanhaVisivel || indiqueVisivel}
         userAudience={dbUser?.role === 'merchant' ? 'merchants' : 'tourists'}

@@ -31,7 +31,7 @@ export const LegalComplianceModal: React.FC<{ onClose: () => void }> = ({ onClos
             <p className="mt-1">
               A Froc Rota Turismo coleta somente os dados necessários para criar e proteger sua conta,
               fazer reservas, pagar os parceiros e atender você. Você pode corrigir seus dados em Minha
-              Conta e excluir a conta sozinho em Minha Conta → Dados &amp; Segurança → Excluir minha conta. Detalhes na{' '}
+              Conta e excluir a conta sozinho em Minhas Viagens → Dados &amp; Segurança → Excluir minha conta. Detalhes na{' '}
               <a href="/politica-de-privacidade" className="underline font-bold">Política de Privacidade</a>.
             </p>
           </section>

@@ -1,3 +1,4 @@
+import { arrumarMateria } from './texto-materia.js';
 import crypto from 'node:crypto';
 import { lerConfigJornal, salvarRodadaJornal } from './config-jornal.js';
 import { Type } from '@google/genai';
@@ -325,7 +326,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
                 '- focusKeyphrase: 2 a 4 palavras que o turista pesquisa (ex.: "o que fazer em Paraty"). Deve conter o nome do destino.',
                 '- title: até 60 caracteres, começando pela focusKeyphrase ou contendo-a.',
                 '- metaDescription: entre 125 e 155 caracteres, com a focusKeyphrase e uma chamada para ação.',
-                '- body: 450 a 700 palavras. O PRIMEIRO parágrafo contém a focusKeyphrase. Use 3 a 5 intertítulos em linhas próprias começando com "## " (pelo menos um com a focusKeyphrase). Parágrafos curtos (até 4 frases), frases curtas, voz ativa, palavras de transição. Repita a focusKeyphrase de forma natural de 3 a 6 vezes.',
+                '- body: 450 a 700 palavras. O PRIMEIRO parágrafo contém a focusKeyphrase. Use 3 a 5 intertítulos em linhas próprias começando com "## " (pelo menos um com a focusKeyphrase). Use quebra de linha (\\n) antes e depois de cada intertítulo e entre os parágrafos. Parágrafos curtos (até 4 frases), frases curtas, voz ativa, palavras de transição. Repita a focusKeyphrase de forma natural de 3 a 6 vezes.',
                 '- Termine com um parágrafo chamando o leitor a ver passeios, hospedagens e passagens na Froc Rota.',
                 'Título em português correto, com as preposições certas (ex.: "Gastronomia na Chapada dos Guimarães", "O que fazer em Bonito").',
                 'Verdade sempre: use só fatos do destino e conhecimento geral consolidado. NUNCA invente nomes de empresas, hotéis, preços, telefones ou estatísticas. Não repita títulos existentes.',
@@ -347,6 +348,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
             deadlineMs: Math.max(5_000, prazo - Date.now() - 1_000),
             validate: (p) => Boolean(p && p.title && p.body && p.focusKeyphrase),
           });
+          parsed.body = arrumarMateria(parsed.body);
           const check = analyzeSeo({
             keyphrase: parsed.focusKeyphrase,
             title: seoTitle(parsed.title),

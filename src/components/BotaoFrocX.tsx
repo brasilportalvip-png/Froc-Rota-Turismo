@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigation } from 'lucide-react';
-import { linkFrocX, type PontoFrocX } from '../lib/frocX.ts';
+import { frocXInaugurado, linkFrocX, type PontoFrocX } from '../lib/frocX.ts';
 
 interface Props {
   destino?: PontoFrocX;
@@ -22,6 +22,9 @@ export const BotaoFrocX: React.FC<Props> = ({ destino, origem, texto = 'Ir de Fr
     }
   >
     <Navigation className="w-3.5 h-3.5" />
-    <span>{texto}</span>
+    <span>
+      {texto}
+      {!frocXInaugurado() && <span className="font-semibold opacity-80"> (estreia em 10/03/2027)</span>}
+    </span>
   </a>
 );

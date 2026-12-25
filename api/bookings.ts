@@ -136,7 +136,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
       if (!aplicado) {
         sendJson(res, 409, {
-          error: 'A situação desta reserva acabou de mudar. Atualize a página e confira em Minha conta.',
+          error: 'A situação desta reserva acabou de mudar. Atualize a página e confira em Minhas Viagens.',
           code: 'BOOKING_CHANGED',
         });
         return;
@@ -258,7 +258,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       if (!(await isIdentityApproved(user.uid, user.role))) {
         sendJson(res, 403, {
-          error: 'Para reservar, conclua a verificação de identidade (CPF + foto do documento + selfie) em Minha Conta.',
+          error: 'Para reservar, conclua a verificação de identidade (CPF + foto do documento + selfie) em Minhas Viagens.',
           code: 'IDENTITY_REQUIRED',
         });
         return;

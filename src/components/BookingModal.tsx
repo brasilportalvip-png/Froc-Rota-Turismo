@@ -157,7 +157,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               <div className="flex items-start gap-3 p-4 rounded-xl bg-[#39FF14]/20 border border-[#111111] text-xs text-[#111111]">
                 <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
                 <div>
-                  Pagamento confirmado. Acesse <strong>Minha conta</strong> a qualquer momento para ver sua reserva.
+                  Pagamento confirmado. Acesse <strong>Minhas Viagens</strong> a qualquer momento para ver sua reserva.
                 </div>
               </div>
             ) : (
@@ -165,7 +165,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <p className="text-xs text-[#111111]/75 leading-relaxed">
                   Sua vaga fica guardada por 60 minutos. Pague pelo Mercado Pago (Pix ou cartão) para confirmar —
                   a confirmação chega automaticamente assim que o pagamento for aprovado. Se fechar esta janela, o botão
-                  "Pagar agora" fica em Minha conta.
+                  "Pagar agora" fica em Minhas Viagens.
                 </p>
                 {checkoutUrl ? (
                   <a
@@ -176,7 +176,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   </a>
                 ) : (
                   <div className="p-3.5 rounded-xl bg-[#FFD700]/15 border border-[#111111]/25 text-xs font-semibold text-[#111111]">
-                    O link de pagamento não abriu. Vá em Minha conta e toque em "Pagar agora".
+                    O link de pagamento não abriu. Vá em Minhas Viagens e toque em "Pagar agora".
                   </div>
                 )}
               </div>

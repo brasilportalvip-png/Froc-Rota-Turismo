@@ -4,6 +4,7 @@ import { adminDb } from './_lib/firebase-admin.js';
 import { ApiRequest, ApiResponse, getQuery } from './_lib/http.js';
 import { ensureSeeded } from './_lib/seed.js';
 import { jornalEmDia } from './_lib/jornal-em-dia.js';
+import { arrumarMateria } from './_lib/texto-materia.js';
 import { EMPRESA, emailContato } from './_lib/empresa.js';
 import { CAT_PLURAL } from './_lib/prospects.js';
 import {
@@ -87,9 +88,9 @@ async function loadData() {
       .map((x) => ({
         ...x,
         title: String(x.title || ''),
-        body: String(x.body || ''),
+        body: arrumarMateria(String(x.body || '')),
         // matérias antigas não tinham resumo: usa o começo do texto
-        summary: String(x.summary || clip(String(x.body || '').replace(/^##\s.*$/gm, ''), 155)),
+        summary: String(x.summary || clip(arrumarMateria(String(x.body || '')).replace(/^##\s.*$/gm, ''), 155)),
         category: String(x.category || 'destinos'),
         publishDate: String(x.publishDate || ''),
       }))
@@ -534,6 +535,7 @@ ${
     }
 
     if (route === 'anuncie') {
+      const blogEmDia = jornalEmDia(data.posts.map((p) => p.publishDate));
       // Convite do Radar de parceiros: /anuncie?d=paraty&c=barco personaliza título, prévia e destaque.
       const convDest = findDestinoBrasil(String(q.d || '').toLowerCase());
       const convCat = CAT_PLURAL[String(q.c || '')] ? String(q.c) : '';
@@ -570,15 +572,15 @@ ${
             { name: 'Início', path: '/' },
             { name: 'Anuncie', path: '/anuncie' },
           ],
-          bodyHtml: `${conviteHtml}<p class="lead">Quem chega à Froc Rota já está escolhendo o destino. Anuncie seu negócio de turismo onde a decisão acontece: no guia do destino, no blog diário e nas sugestões da nossa IA.</p>
+          bodyHtml: `${conviteHtml}<p class="lead">Quem chega à Froc Rota já está escolhendo o destino. Anuncie seu negócio de turismo onde a decisão acontece: no guia do destino, no blog e nas sugestões da nossa IA.</p>
 <div class="btns"><a class="btn p" href="/?painel=anunciante">Começar meu cadastro</a><a class="btn s" href="/destinos">Ver os ${DESTINOS_BRASIL.length} destinos</a></div>
 <h2>Por que anunciar aqui</h2>
 <div class="grid">
 <div class="card"><h3>Vitrine em ${DESTINOS_BRASIL.length} destinos</h3><p>Sua oferta aparece na página do seu destino, feita para ser encontrada no Google e no Bing.</p></div>
 <div class="card"><h3>IA que entende o turista</h3><p>Quem lê sobre a sua região recebe sugestões das ofertas de lá, no momento certo.</p></div>
-<div class="card"><h3>Dinheiro direto na sua conta</h3><p>O pagamento cai no seu Mercado Pago com divisão automática. Sem esperar repasse.</p></div>
+<div class="card"><h3>Dinheiro direto na sua conta</h3><p>O pagamento cai no seu Mercado Pago, sem esperar repasse.</p></div>
 <div class="card"><h3>Clientes verificados</h3><p>Todo turista confirma e-mail, CPF e foto antes de reservar. Menos golpe, menos calote.</p></div>
-<div class="card"><h3>Blog diário</h3><p>${data.posts.length} matérias publicadas e uma nova leva de matérias todo dia trazendo leitores para os destinos.</p></div>
+<div class="card"><h3>${blogEmDia ? 'Blog diário' : 'Blog de viagem'}</h3><p>${data.posts.length} matérias publicadas${blogEmDia ? ' e uma nova leva de matérias todo dia' : ''}, trazendo leitores para os destinos.</p></div>
 <div class="card"><h3>Marketing com IA</h3><p>A Central de Marketing escreve textos e campanhas para o seu anúncio.</p></div>
 <div class="card"><h3>Sem comissão por reserva</h3><p>Você paga só o plano mensal. O valor de cada reserva é todo seu, direto no seu Mercado Pago.</p></div>
 <div class="card"><h3>Fotos, vídeos e contato</h3><p>Galeria com até 10 fotos e 3 vídeos estilo reels, e botões de WhatsApp, telefone e site no seu anúncio.</p></div>
@@ -621,7 +623,7 @@ ${
             'Sobre a Froc Rota Turismo: plataforma brasileira que reúne destinos, passeios, hospedagens, restaurantes, passagens e concierge com parceiros verificados e pagamento seguro.'
           ),
           h1: 'Sobre a Froc Rota Turismo',
-          body: `<p class="lead">A Froc Rota Turismo nasceu para ser a vitrine do turismo brasileiro: um só lugar para descobrir destinos, reservar com quem é verificado e viajar com segurança.</p><h2>O que fazemos</h2><p>Reunimos ${DESTINOS_BRASIL.length} destinos do Brasil, conectamos turistas a parceiros locais (passeios, hospedagens, restaurantes e serviços), buscamos passagens em tempo real e montamos roteiros sob medida pelo concierge.</p><h2>Segurança em primeiro lugar</h2><p>Todo usuário e todo anunciante passa por verificação de identidade. Pagamentos são feitos pelo Mercado Pago, com divisão automática entre parceiro e plataforma.</p><h2>Dados da empresa</h2>${identificacaoHtml()}<div class="btns"><a class="btn p" href="/destinos">Explorar destinos</a><a class="btn s" href="/anuncie">Anunciar</a></div>`,
+          body: `<p class="lead">A Froc Rota Turismo nasceu para ser a vitrine do turismo brasileiro: um só lugar para descobrir destinos, reservar com quem é verificado e viajar com segurança.</p><h2>O que fazemos</h2><p>Reunimos ${DESTINOS_BRASIL.length} destinos do Brasil, conectamos turistas a parceiros locais (passeios, hospedagens, restaurantes e serviços), buscamos passagens em tempo real e montamos roteiros sob medida pelo concierge.</p><h2>Segurança em primeiro lugar</h2><p>Para reservar ou anunciar é preciso verificar a identidade. Pagamentos são feitos pelo Mercado Pago e o valor da reserva cai direto na conta do parceiro.</p><h2>Dados da empresa</h2>${identificacaoHtml()}<div class="btns"><a class="btn p" href="/destinos">Explorar destinos</a><a class="btn s" href="/anuncie">Anunciar</a></div>`,
         },
         contato: {
           path: '/contato',
@@ -645,7 +647,7 @@ ${
           path: '/termos-de-uso',
           title: seoTitle('Termos de Uso da Froc Rota Turismo'),
           description: metaDescription(
-            'Termos de Uso da Froc Rota Turismo: cadastro e verificação, reservas e pagamentos com divisão automática, passagens, regras para anunciantes e avaliações.'
+            'Termos de Uso da Froc Rota Turismo: cadastro e verificação, reservas e pagamentos, passagens, regras para anunciantes e avaliações.'
           ),
           h1: 'Termos de Uso',
           body: termsHtml(),
