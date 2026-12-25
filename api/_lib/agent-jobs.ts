@@ -1,6 +1,7 @@
 import { Type } from '@google/genai';
 import { dispatchAgentTask } from './agents.js';
 import { adminDb } from './firebase-admin.js';
+import { criarAviso } from './avisos.js';
 import { nextSeqId } from './firestore-helpers.js';
 import { generateResilientJson, resolveGeminiKeySlots } from './gemini-resilience.js';
 import { liberarReservasVencidas } from './reservas.js';
@@ -153,18 +154,7 @@ export async function agentReviewListing(listingId: number) {
 
 async function notifyUser(uid: string | undefined, numericUserId: number | undefined, title: string, body: string, kind = 'system') {
   if (!uid) return;
-  const id = await nextSeqId('notifications');
-  await adminDb.collection('notifications').doc(String(id)).set({
-    id,
-    userId: uid,
-    numericUserId: numericUserId ?? null,
-    title,
-    body,
-    kind,
-    category: kind,
-    read: false,
-    createdAt: new Date().toISOString(),
-  });
+  await criarAviso({ uid, numericUserId, title, body, kind });
 }
 
 /** Planos: avisa quem vence em até 3 dias / cobrança recusada, e tira do ar anúncio de quem venceu. */

@@ -1,5 +1,5 @@
 /**
- * Integração com o Froc X Uber (app de corridas da Froc): o botão "Ir de Froc X" abre o app
+ * Integração com o Froc X (app de corridas da Froc): o botão "Ir de Froc X" abre o app
  * com o destino (ou a partida, no caso do aeroporto) já preenchido.
  *
  * O Froc X lê: ?destino=&lat=&lng=&cidade=&uf=  (ponto B)  e  ?origem=&olat=&olng=&ocidade=&ouf=  (ponto A).

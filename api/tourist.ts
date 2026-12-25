@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { dataValida, hojeBrasil, liberarReservasVencidas } from './_lib/reservas.js';
 import { assetParaFotoReal } from './_lib/fotos.js';
 import { adminAuth, adminDb } from './_lib/firebase-admin.js';
+import { avisarNoCelular, chavesVapid, salvarAparelho, tirarAparelho } from './_lib/avisos.js';
+import { lerInscricao } from './_lib/webpush.js';
 import { agentModerateReview } from './_lib/agent-jobs.js';
 import { dispatchAgentTask } from './_lib/agents.js';
 import { askFrocRotaAI } from './_lib/ai.js';
@@ -208,6 +210,41 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return;
   }
 
+  // ========================
+  // AVISOS NO CELULAR: chave pública e aparelho da pessoa
+  // ========================
+  if (req.method === 'GET' && route === '/tourist/avisos/chave') {
+    try {
+      sendJson(res, 200, { publicKey: (await chavesVapid()).publicKey });
+    } catch (error) {
+      console.error('GET /api/tourist/avisos/chave error:', error);
+      sendJson(res, 500, { error: 'Não foi possível ligar os avisos agora.' });
+    }
+    return;
+  }
+  if ((req.method === 'POST' || req.method === 'DELETE') && route === '/tourist/avisos/aparelho') {
+    if (!checkRateLimit(req, res, `avisos:${user.uid}`, 20, 60000)) return;
+    try {
+      const body = await parseJsonBody<{ inscricao?: unknown; endpoint?: unknown }>(req);
+      if (req.method === 'DELETE') {
+        if (typeof body.endpoint === 'string') await tirarAparelho(user.uid, body.endpoint);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+      const ins = lerInscricao(body.inscricao);
+      if (!ins) {
+        sendJson(res, 400, { error: 'Este navegador não aceita avisos. Tente pelo Chrome ou pelo app.' });
+        return;
+      }
+      await salvarAparelho(user.uid, ins);
+      sendJson(res, 200, { ok: true });
+    } catch (error) {
+      console.error('/api/tourist/avisos/aparelho error:', error);
+      sendJson(res, 500, { error: 'Não foi possível ligar os avisos agora.' });
+    }
+    return;
+  }
+
   if (req.method === 'PATCH' && route === '/me') {
     try {
       const body = await parseJsonBody<{
@@ -321,6 +358,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         apagarOnde('tourist_documents', 'numericUserId', user.id),
         apagarOnde('flight_alerts', 'numericUserId', user.id),
         apagarOnde('notifications', 'numericUserId', user.id),
+        apagarOnde('push_subscriptions', 'uid', user.uid),
       ]);
       // Conversas de atendimento da própria pessoa: apagadas junto (podem ter telefone, endereço etc.).
       const conversas = await adminDb.collection('conversations').where('ownerUid', '==', user.uid).get();
@@ -1519,6 +1557,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         unreadByOwner: isStaff ? (conv.unreadByOwner || 0) + 1 : conv.unreadByOwner || 0,
         unreadByStaff: !isStaff ? (conv.unreadByStaff || 0) + 1 : conv.unreadByStaff || 0,
       });
+
+      // Resposta da equipe: avisa o dono da conversa no celular.
+      if (isStaff && cleanText && conv.ownerUid !== user.uid) {
+        await avisarNoCelular(conv.ownerUid, {
+          titulo: 'A Froc Rota respondeu você',
+          texto: cleanText,
+          url: '/?abrir=chat',
+          tag: `chat-${conv.id}`,
+        });
+      }
 
       // Registro do agente não pode derrubar o envio (a mensagem já foi salva).
       await dispatchAgentTask({

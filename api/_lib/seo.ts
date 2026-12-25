@@ -240,7 +240,7 @@ export function textToHtml(text: string): { html: string; subheadings: number } 
   return { html, subheadings };
 }
 
-export const LEGAL_UPDATED = '19/12/2026';
+export const LEGAL_UPDATED = '25/12/2026';
 
 /** E-mail oficial de contato (CONTACT_EMAIL na Vercel; sem ele, o e-mail do responsável). */
 export function contactLine(): string {
@@ -261,13 +261,13 @@ ${identificacaoHtml()}
 <h2>Encarregado pelo tratamento de dados (DPO)</h2>
 <p>Pelo e-mail ${contactLine()}. É com o encarregado que você exerce os direitos abaixo e tira dúvidas sobre privacidade.</p>
 <h2>Quais dados coletamos</h2>
-<p>Dados de cadastro (nome, e-mail), dados de verificação de identidade (CPF, data de nascimento, foto do documento e selfie), dados de reservas e pagamentos (processados pelo Mercado Pago; não guardamos número de cartão), mensagens enviadas no chat e dados de navegação (páginas vistas e interesses), estes últimos guardados no seu próprio aparelho e usados somente com o seu consentimento.</p>
+<p>Dados de cadastro (nome, e-mail), dados de verificação de identidade (CPF, data de nascimento, foto do documento e selfie), dados de reservas e pagamentos (processados pelo Mercado Pago; não guardamos número de cartão), mensagens enviadas no chat, o código do seu aparelho para receber avisos (só se você ligar os avisos) e dados de navegação (páginas vistas e interesses), estes últimos guardados no seu próprio aparelho e usados somente com o seu consentimento.</p>
 <h2>Para que usamos</h2>
 <p>Para criar e proteger sua conta, prevenir fraude (verificação de CPF e fotos analisadas por inteligência artificial e, quando necessário, por pessoa da equipe), processar reservas e pagamentos, repassar valores aos parceiros, atender você, cumprir obrigações legais e, com seu consentimento, personalizar sugestões de viagem.</p>
 <h2>Base legal</h2>
 <p>Execução de contrato (reservas e anúncios), cumprimento de obrigação legal, legítimo interesse na prevenção a fraudes e segurança, e consentimento para personalização e comunicações de marketing.</p>
 <h2>Com quem compartilhamos</h2>
-<p>Com o parceiro responsável pela sua reserva (somente o necessário para prestar o serviço), com o Mercado Pago (pagamentos), com provedores de infraestrutura e de inteligência artificial que processam dados em nosso nome (Google Cloud/Firebase, Google Gemini, Vercel) e com autoridades quando a lei exigir. Não vendemos dados pessoais. Quando você clica em um link de parceiro afiliado, é levado ao site dele, que passa a tratar seus dados pelas regras próprias de privacidade. Nossos parceiros afiliados hoje são: passeios (Viator e GetYourGuide), hospedagem (Booking.com e Hoteis.com), passagens aéreas (Skyscanner, Azul, GOL e Avianca), ônibus (Buser, DeÔnibus, wemobi e Outlet de Passagens) e seguro viagem (Melhor Seguro). Os links levam só um código que mostra de qual página do nosso site veio o clique, sem seu nome, e-mail ou CPF.</p>
+<p>Com o parceiro responsável pela sua reserva (somente o necessário para prestar o serviço), com o Mercado Pago (pagamentos), com provedores de infraestrutura e de inteligência artificial que processam dados em nosso nome (Google Cloud/Firebase, Google Gemini, Vercel e o serviço de avisos do seu navegador) e com autoridades quando a lei exigir. Não vendemos dados pessoais. Quando você clica em um link de parceiro afiliado, é levado ao site dele, que passa a tratar seus dados pelas regras próprias de privacidade. Nossos parceiros afiliados hoje são: passeios (Viator e GetYourGuide), hospedagem (Booking.com e Hoteis.com), passagens aéreas (Skyscanner, Azul, GOL e Avianca), ônibus (Buser, DeÔnibus, wemobi e Outlet de Passagens) e seguro viagem (Melhor Seguro). Os links levam só um código que mostra de qual página do nosso site veio o clique, sem seu nome, e-mail ou CPF.</p>
 <h2>Segurança e retenção</h2>
 <p>O CPF é guardado de forma mascarada e com código de verificação; as fotos de identidade ficam em área restrita, acessível somente à análise antifraude, e são apagadas assim que a análise termina (ou em 7 dias, se você começar e não concluir o envio). Mantemos os demais dados pelo tempo necessário às finalidades acima e aos prazos legais.</p>
 <h2>Indique e Ganhe</h2>
@@ -297,7 +297,7 @@ export const excluirContaHtml = () => `
 <li>O seu login, nome, e-mail, telefone e foto de perfil.</li>
 <li>CPF, foto do documento e selfie, se ainda estiverem guardados.</li>
 <li>Favoritos, roteiros, documentos de viagem, alertas de voo, pedidos de concierge e notificações.</li>
-<li>Conversas do chat, chave Pix e link do Indique e Ganhe.</li>
+<li>Conversas do chat, códigos de aviso dos seus aparelhos, chave Pix e link do Indique e Ganhe.</li>
 </ul>
 <h2>O que fica guardado</h2>
 <p>Só os registros que a lei obriga a manter, como os dados fiscais de reservas pagas, pelo prazo legal e sem o seu nome ou contato.</p>

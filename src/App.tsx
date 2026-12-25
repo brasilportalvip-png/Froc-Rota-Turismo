@@ -321,6 +321,36 @@ function FrocRotaPlatform() {
     window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
   }, [dbUser, notify]);
 
+  // Tocou num aviso do celular: abre as notificações da conta ou o chat (?abrir=avisos | ?abrir=chat).
+  const [abaConta, setAbaConta] = useState<'timeline' | 'notifications'>('timeline');
+  useEffect(() => {
+    if (!showAccount) setAbaConta('timeline');
+  }, [showAccount]);
+  const abrirPeloAviso = useCallback((alvo: string | null) => {
+    if (alvo === 'chat') setShowChat(true);
+    else if (alvo === 'avisos') {
+      setAbaConta('notifications');
+      setShowAccount(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (!dbUser) return; // espera o login carregar
+    const params = new URLSearchParams(window.location.search);
+    const alvo = params.get('abrir');
+    if (alvo) {
+      abrirPeloAviso(alvo);
+      params.delete('abrir');
+      const rest = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    }
+    if (!('serviceWorker' in navigator)) return;
+    const ouvir = (e: MessageEvent) => {
+      if (e.data?.tipo === 'froc-abrir') abrirPeloAviso(e.data.abrir);
+    };
+    navigator.serviceWorker.addEventListener('message', ouvir);
+    return () => navigator.serviceWorker.removeEventListener('message', ouvir);
+  }, [dbUser, abrirPeloAviso]);
+
   useEffect(() => {
     loadCatalog();
   }, [loadCatalog]);
@@ -856,7 +886,7 @@ function FrocRotaPlatform() {
             )}
           </section>
 
-          {/* Propaganda do Froc X Uber (app de corridas da Froc) */}
+          {/* Propaganda do Froc X (app de corridas da Froc) */}
           <FrocXPromo />
 
           {/* VITRINE DO BRASIL — todos os destinos, cada um com página própria no Google */}
@@ -1222,6 +1252,8 @@ function FrocRotaPlatform() {
 
         {showAccount && (
           <TouristAccount
+            key={abaConta}
+            abaInicial={abaConta}
             onClose={() => setShowAccount(false)}
             onOpenChat={() => setShowChat(true)}
           />

@@ -133,6 +133,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // Avisos no celular (public/push-sw.js)
+          importScripts: ['/push-sw.js'],
+          globIgnores: ['**/push-sw.js'],
           // /api nunca é página do app: sem isso o service worker devolvia a página inicial para
           // /api/health e para os retornos do Mercado Pago/Google em /api/oauth/... (o login do parceiro não concluía).
           // Páginas de SEO vêm prontas do servidor: o app offline não pode engolir esses endereços.

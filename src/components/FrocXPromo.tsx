@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { FROC_X_URL } from '../lib/frocX.ts';
 
-/** Inauguração do Froc X Uber (mesma data do app): quem se cadastra antes vira membro fundador. */
+/** Inauguração do Froc X (mesma data do app): quem se cadastra antes vira membro fundador. */
 export const FROC_X_INAUGURACAO = new Date('2027-03-10T00:00:00-03:00');
 
 export function diasAteInauguracao(agora: Date = new Date()): number {
@@ -15,9 +15,9 @@ const SERVICOS = [
   { icone: '🚚', titulo: 'Fretes', texto: 'Caminhão, van e utilitário.' },
 ];
 
-const MENSAGEM_WHATSAPP = `Vem aí o Froc X Uber: corridas, preço negociado, caronas e fretes num app só. Cadastre-se antes da inauguração e ganhe o selo de membro fundador: ${FROC_X_URL}/?de=froc-rota`;
+const MENSAGEM_WHATSAPP = `Vem aí o Froc X: corridas, preço negociado, caronas e fretes num app só. Cadastre-se antes da inauguração e ganhe o selo de membro fundador: ${FROC_X_URL}/?de=froc-rota`;
 
-/** Propaganda do Froc X Uber no Froc Rota: chamada para criar a conta, instalar e virar motorista. */
+/** Propaganda do Froc X no Froc Rota: chamada para criar a conta, instalar e virar motorista. */
 export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
   const dias = useMemo(() => diasAteInauguracao(agora), [agora]);
   const inaugurado = dias === 0;
@@ -38,7 +38,7 @@ export const FrocXPromo: React.FC<{ agora?: Date }> = ({ agora }) => {
             <span className="block text-[#FFD700]">Seu motorista também.</span>
           </h2>
           <p className="text-sm md:text-base text-white/80 max-w-xl leading-relaxed">
-            Do aeroporto ao hotel, da pousada ao passeio: vá de <strong className="text-white">Froc X Uber</strong>, o app de
+            Do aeroporto ao hotel, da pousada ao passeio: vá de <strong className="text-white">Froc X</strong>, o app de
             mobilidade da Froc. Pagamento protegido pela carteira Froc (Pix ou cartão), motoristas verificados e botão SOS
             em toda corrida.
           </p>

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { lerConfigJornal } from './config-jornal.js';
+import { lerConfigJornal, salvarRodadaJornal } from './config-jornal.js';
 import { Type } from '@google/genai';
 import { adminDb } from './firebase-admin.js';
 import { nextSeqId } from './firestore-helpers.js';
@@ -36,6 +36,8 @@ export interface EditorialPostDoc {
   publishDate: string;
   approvedByEmail: string | null;
   createdAt: string;
+  /** Texto curto de reserva criado pela rotina quando a IA falhou. */
+  rascunhoAutomatico?: boolean;
 }
 
 export function computeEditorialHash(title: string, body: string): string {
@@ -128,6 +130,7 @@ export async function createUniqueEditorialPost(params: {
   focusKeyphrase?: string;
   seoScore?: number;
   slugBase?: string;
+  rascunhoAutomatico?: boolean;
 }): Promise<EditorialPostDoc> {
   const publishDate = params.publishDate ?? new Date().toISOString().slice(0, 10);
   const { contentHash, imageHash } = await validateEditorialUniqueness({
@@ -176,10 +179,37 @@ export async function createUniqueEditorialPost(params: {
     publishDate,
     approvedByEmail: status === 'published' ? 'auto-editorial-policy' : null,
     createdAt: new Date().toISOString(),
+    ...(params.rascunhoAutomatico ? { rascunhoAutomatico: true } : {}),
   };
 
   await adminDb.collection('posts').doc(String(id)).set(created);
   return created;
+}
+
+/**
+ * Rascunho automático (texto curto, sem IA) esperando revisão. Texto escrito à mão pela equipe NUNCA entra aqui:
+ * vale a marca `rascunhoAutomatico` ou, nos antigos, o texto padrão exato do gerador.
+ */
+export const ehRascunhoAutomatico = (p: EditorialPostDoc) =>
+  p.status === 'pending_review' &&
+  (p.rascunhoAutomatico === true ||
+    (!p.seoScore && /: guia de .+ para a sua viagem$/.test(p.title || '') && /\n## O que ver\n[\s\S]+\n## Como chegar\nO aeroporto mais usado é /.test(p.body || '')));
+
+/** O que falta hoje: só conta matéria que está no ar. Rascunho da manhã não impede uma nova tentativa. */
+export function vagasDoDia(postsDeHoje: EditorialPostDoc[], destinosDoDia: string[]): number[] {
+  const valem = postsDeHoje.filter((p) => !ehRascunhoAutomatico(p));
+  const prontos = new Set(valem.map((p) => p.destinationSlug));
+  return destinosDoDia.map((_, i) => i).filter((i) => !prontos.has(destinosDoDia[i])).slice(0, Math.max(0, 5 - valem.length));
+}
+
+/** Explica em português por que a IA não escreveu. */
+export function motivoDaFalha(erro: unknown): string {
+  const c = (erro as { code?: string } | null)?.code;
+  if (c === 'missing_key') return 'Falta a chave da IA (GEMINI_API_KEY) na Vercel.';
+  if (c === 'invalid_key' || c === 'permission_denied') return 'A chave da IA (GEMINI_API_KEY) foi recusada pelo Google. Confira a chave na Vercel.';
+  if (c === 'quota_exhausted') return 'O limite de uso da IA no Google acabou. Volta quando o limite renovar.';
+  if (c === 'model_not_found') return 'O modelo de IA configurado não existe mais no Google.';
+  return 'A IA demorou demais ou estava fora do ar.';
 }
 
 export async function runDailyFivePostsBatch(targetDate?: string) {
@@ -194,7 +224,12 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
     .get();
   const existingToday = existingTodaySnap.docs.map((d) => d.data() as EditorialPostDoc);
 
-  if (existingToday.length >= 5) {
+  // Rodízio pelos destinos do Brasil: 5 por dia → todos os destinos a cada ~20 dias, com ângulo diferente a cada volta.
+  const dayIndex = Math.floor(Date.parse(`${today}T12:00:00Z`) / 86400000);
+  const destinosDoDia = Array.from({ length: 5 }, (_, s) => DESTINOS_BRASIL[(dayIndex * 5 + s) % DESTINOS_BRASIL.length]);
+  const vagas = vagasDoDia(existingToday, destinosDoDia.map((d) => d.slug));
+
+  if (vagas.length === 0) {
     return {
       created: [],
       existingCount: existingToday.length,
@@ -215,7 +250,6 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
   if (!travou) {
     return { created: [], existingCount: existingToday.length, date: today, skipped: 'Jornal de hoje já está sendo gerado.' };
   }
-  const remainingSlots = 5 - existingToday.length;
   const usedImageHashes = new Set(existingToday.map((p) => p.imageHash));
   const [destsSnap, listingsSnap] = await Promise.all([
     adminDb.collection('destinations').get(),
@@ -228,17 +262,15 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
   const createdPosts: EditorialPostDoc[] = [];
   const hasGeminiKey = resolveGeminiKeySlots().length > 0;
 
-  // Rodízio pelos destinos do Brasil: 5 por dia → todos os destinos a cada ~20 dias, com ângulo diferente a cada volta.
-  const dayIndex = Math.floor(Date.parse(`${today}T12:00:00Z`) / 86400000);
   const ANGLES = ['passeios', 'destinos', 'praias', 'gastronomia', 'curiosidades'];
   const recentSnap = await adminDb.collection('posts').orderBy('createdAt', 'desc').limit(60).get();
   const recentTitles = recentSnap.docs.map((d) => String(d.data().title || ''));
 
   // As matérias são escritas EM PARALELO, com prazo total de 45 s (a função da Vercel tem 60 s).
   const prazo = Date.now() + 45_000;
-  const gerar = async (i: number) => {
-    const slot = existingToday.length + i;
-    const destino = DESTINOS_BRASIL[(dayIndex * 5 + slot) % DESTINOS_BRASIL.length];
+  let motivo: string | null = hasGeminiKey ? null : motivoDaFalha({ code: 'missing_key' });
+  const gerar = async (slot: number) => {
+    const destino = destinosDoDia[slot];
     const angle = anguloParaDestino(ANGLES[(slot + Math.floor(dayIndex / 20)) % ANGLES.length], destino);
     const seeded = allDests.find((d) => d.slug === destino.slug);
     const relatedListings = seeded ? allListings.filter((l) => l.destinationId === seeded.id) : [];
@@ -336,7 +368,8 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
           usouIA = true;
           if (check.score >= 80) break;
           feedback = `Corrija: ${check.checks.filter((c) => !c.ok).map((c) => c.label).join('; ')}`;
-        } catch {
+        } catch (e) {
+          if (!usouIA) motivo = motivoDaFalha(e);
           break; // mantém o texto de reserva baseado nos dados reais
         }
       }
@@ -344,7 +377,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
 
     return { slot, destino, angle, title, body, summary, focusKeyphrase, seoScore, keywords, coverImage, fotoCredito, usouIA };
   };
-  const geradas = await Promise.allSettled(Array.from({ length: remainingSlots }, (_, i) => gerar(i)));
+  const geradas = await Promise.allSettled(vagas.map(gerar));
 
   for (const g of geradas) {
     if (g.status !== 'fulfilled') {
@@ -352,7 +385,14 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
       continue;
     }
     const { slot, destino, angle, title, body, summary, focusKeyphrase, seoScore, keywords, coverImage, fotoCredito, usouIA } = g.value;
+    // Nova tentativa no mesmo dia: a matéria pronta toma o lugar do rascunho; sem IA, o rascunho que já existe basta.
+    const rascunhos = existingTodaySnap.docs.filter((d) => {
+      const p = d.data() as EditorialPostDoc;
+      return ehRascunhoAutomatico(p) && p.destinationSlug === destino.slug;
+    });
+    if (rascunhos.length && !usouIA) continue;
     try {
+      await Promise.all(rascunhos.map((d) => d.ref.delete()));
       const post = await createUniqueEditorialPost({
         title,
         body,
@@ -369,6 +409,7 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
         authorAgentCode: `AGT-0${26 + (slot % 5)}`,
         // Texto curto de reserva (sem IA) não vai direto ao ar: fica para revisão no Admin.
         riskTier: usouIA ? 'low_auto' : 'commercial_review',
+        rascunhoAutomatico: !usouIA,
         publishDate: today,
       });
       createdPosts.push(post);
@@ -379,11 +420,21 @@ export async function runDailyFivePostsBatch(targetDate?: string) {
     }
   }
 
+  const publicadas = createdPosts.filter((p) => p.status === 'published').length;
+  const noAr = existingToday.filter((p) => p.status === 'published').length + publicadas;
+  await salvarRodadaJornal({
+    data: today,
+    quando: new Date().toISOString(),
+    publicadas: noAr,
+    emRevisao: createdPosts.length - publicadas,
+    motivo: noAr >= 5 ? null : motivo ?? 'Alguma matéria ficou parecida com outra recente e foi pulada.',
+  }).catch((e) => console.error('rodada do jornal:', e));
+
   await dispatchAgentTask({
     department: 'Marketing e SEO',
     triggerType: 'schedule',
     eventName: 'DAILY_EDITORIAL_BATCH_5',
-    title: `Motor Editorial publicou ${createdPosts.length} artigos originais em ${today}`,
+    title: `Motor Editorial publicou ${publicadas} artigos originais em ${today}`,
     input: { targetDate: today, createdCount: createdPosts.length },
   });
 

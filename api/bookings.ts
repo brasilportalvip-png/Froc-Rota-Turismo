@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { adminDb } from './_lib/firebase-admin.js';
+import { criarAviso } from './_lib/avisos.js';
 import { dispatchAgentTask } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { authenticateRequest, hasAdminPermission } from './_lib/auth.js';
@@ -479,17 +480,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         },
       });
 
-      const notifId = await nextSeqId('notifications');
-      await adminDb.collection('notifications').doc(String(notifId)).set({
-        id: notifId,
-        userId: user.uid,
+      await criarAviso({
+        uid: user.uid,
         numericUserId: user.id,
         title: `Reserva ${result.booking.bookingCode} registrada`,
         body: `Sua reserva em "${result.listing.title}" está guardada por ${PRAZO_PAGAMENTO_MIN} minutos. Conclua o pagamento no Mercado Pago para confirmar.`,
         kind: 'booking',
-        category: 'booking',
-        read: false,
-        createdAt: new Date().toISOString(),
       });
 
       await dispatchAgentTask({

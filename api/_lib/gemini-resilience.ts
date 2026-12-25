@@ -18,6 +18,9 @@ export const GEMINI_SDK_COMPAT_LINE = '3.6+ (3.6 / 3.7 / 3.8 resilient cascade)'
 export const DEFAULT_GEMINI_TEXT_MODELS = [
   'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
+  // Reservas: só entram se os dois de cima falharem
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
 ] as const;
 
 const DEPRECATED_MODELS = new Set([

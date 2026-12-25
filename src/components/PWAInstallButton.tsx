@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, BellRing, CheckCircle2, Download, Smartphone } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall.ts';
+import { useApp } from '../context/AppContext.tsx';
+import { avisosDisponiveis, ligarAvisos } from '../lib/avisosCelular.ts';
 import { FuturisticModalHeader } from './DesignSystem.tsx';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuideModal, setShowGuideModal] = useState(false);
-  const [notifStatus, setNotifStatus] = useState<NotificationPermission | 'unsupported'>(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
-    return Notification.permission;
-  });
+  const { dbUser, apiFetch, notify, requestLogin } = useApp();
+  const disponivel = avisosDisponiveis();
+  const [permitido, setPermitido] = useState(() => disponivel && Notification.permission === 'granted');
+  const [ligando, setLigando] = useState(false);
+  // Os avisos são da conta: sem login, o aparelho não recebe nada.
+  const ligado = permitido && Boolean(dbUser);
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -32,21 +36,27 @@ export const PWAInstallButton: React.FC = () => {
   };
 
   const handleRequestNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      setNotifStatus('unsupported');
+    if (ligando || !disponivel) return;
+    if (!dbUser) {
+      notify('Entre na sua conta para receber os avisos no celular.', 'info');
+      await requestLogin();
       return;
     }
+    setLigando(true);
     try {
       const perm = await Notification.requestPermission();
-      setNotifStatus(perm);
-      if (perm === 'granted') {
-        new Notification('Froc Rota Turismo', {
-          body: 'Alertas de voo, promoções e chat em tempo real ativados!',
-          icon: '/pwa-192x192.png',
-        });
+      setPermitido(perm === 'granted');
+      if (perm !== 'granted') {
+        notify('Os avisos estão bloqueados. Libere as notificações nas configurações do navegador ou do app.', 'error');
+        return;
       }
-    } catch {
-      // ignore blocked browser notification dialog
+      await ligarAvisos(apiFetch);
+      notify('Avisos ligados neste aparelho.', 'success');
+    } catch (e) {
+      setPermitido(false);
+      notify(e instanceof Error ? e.message : 'Não foi possível ligar os avisos agora.', 'error');
+    } finally {
+      setLigando(false);
     }
   };
 
@@ -69,29 +79,29 @@ export const PWAInstallButton: React.FC = () => {
           </span>
         )}
 
-        {notifStatus !== 'unsupported' && (
+        {disponivel && (
           <button
             type="button"
             onClick={handleRequestNotifications}
             title={
-              notifStatus === 'granted'
-                ? 'Notificações Push ativadas'
-                : 'Autorizar notificações de alertas de voos e mensagens'
+              ligado
+                ? 'Avisos ligados neste aparelho'
+                : 'Receber avisos de voos, reservas e respostas do chat'
             }
             aria-label="Autorizar notificações"
             className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
-              notifStatus === 'granted'
+              ligado
                 ? 'border-[#111111] bg-[#FFD700] text-[#111111]'
                 : 'border-[#111111]/25 bg-white text-[#111111] hover:border-[#FF1493] hover:text-[#FF1493]'
             }`}
           >
-            {notifStatus === 'granted' ? (
+            {ligado ? (
               <BellRing className="w-3.5 h-3.5" />
             ) : (
               <Bell className="w-3.5 h-3.5" />
             )}
             <span className="hidden xl:inline">
-              {notifStatus === 'granted' ? 'Alertas Ativos' : 'Notificações'}
+              {ligado ? 'Alertas Ativos' : 'Notificações'}
             </span>
           </button>
         )}
@@ -136,19 +146,19 @@ export const PWAInstallButton: React.FC = () => {
 
               <div className="p-4 rounded-xl border border-[#111111]/20 bg-[#111111] text-white space-y-2">
                 <div className="font-bold text-xs text-[#FFD700]">
-                  🔔 Notificações Push em Tempo Real
+                  🔔 Avisos no celular
                 </div>
                 <p className="text-xs text-white/80">
-                  Ative alertas do navegador para receber avisos do Radar de Voos, confirmações de reservas e mensagens do chat.
+                  Receba aviso quando o preço do seu alerta de voo cair, quando a sua reserva for confirmada e quando a equipe responder no chat.
                 </p>
                 <button
                   type="button"
                   onClick={handleRequestNotifications}
                   className="px-3.5 py-2 rounded-lg froc-btn-gold text-xs font-bold"
                 >
-                  {notifStatus === 'granted'
-                    ? '✅ Notificações Autorizadas'
-                    : 'Autorizar Notificações Agora'}
+                  {ligado
+                    ? '✅ Avisos ligados'
+                    : 'Ligar avisos'}
                 </button>
               </div>
 
