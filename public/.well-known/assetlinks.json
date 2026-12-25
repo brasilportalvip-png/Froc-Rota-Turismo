@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.portalvipbrasil.frocrotaturismo",
+      "sha256_cert_fingerprints": [
+        "37:35:D8:D1:A8:38:0A:1F:0E:08:38:3D:33:47:85:C3:2E:29:2C:3D:29:9B:46:18:01:98:EA:27:B3:ED:33:1F"
+      ]
+    }
+  }
+]
