@@ -5,6 +5,7 @@
  * Sem a chave do Skyscanner a rotina não faz nada (não inventa preço).
  */
 import { adminDb } from './firebase-admin.js';
+import { criarAviso } from './avisos.js';
 import { nextSeqId } from './firestore-helpers.js';
 import { buscarVoosSkyscanner, precosIndicativosSkyscanner, skyscannerConfigurado } from './skyscanner.js';
 import { isMadrugada } from './duffel.js';
@@ -131,17 +132,13 @@ export async function rodarRadar(limiteMs = 40_000): Promise<{ ativo: boolean; t
         const link = p.link || linkSkyscanner(urlSkyscannerVoos(o, d, p.date, undefined, 1), `froc-radar-${a.id}`);
         const titulo = `Preço caiu: ${o} → ${d} por ${reais(p.cents)}`;
         const corpo = `Encontramos ${o} → ${d} a partir de ${reais(p.cents)} por pessoa, só ida, em ${dataBr(p.date)} (preço do Skyscanner agora; pode mudar). Seu alerta: até ${reais(a.targetPriceBrl * 100)}.${a.includeMadrugada ? '' : ' Só voos fora da madrugada.'}`;
-        const notifId = await nextSeqId('notifications');
-        await adminDb.collection('notifications').doc(String(notifId)).set({
-          id: notifId,
-          userId: a.userId,
+        await criarAviso({
+          uid: a.userId,
           numericUserId: a.numericUserId,
           title: titulo,
           body: corpo,
           link,
           kind: 'flight_alert',
-          category: 'flight_alert',
-          read: false,
           createdAt: agora,
         });
         avisos++;

@@ -24,6 +24,8 @@ import { formatMoney } from '../i18n/translations.ts';
 import { FuturisticModalHeader, SecurityPinCard } from './DesignSystem.tsx';
 
 interface TouristAccountProps {
+  /** Aba que abre primeiro (o aviso do celular abre direto em Notificações). */
+  abaInicial?: 'timeline' | 'notifications';
   onClose: () => void;
   onOpenChat?: () => void;
 }
@@ -45,7 +47,7 @@ const STATUS_PT: Record<string, string> = {
   issued: 'Emitida',
 };
 
-export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenChat }) => {
+export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenChat, abaInicial = 'timeline' }) => {
   const {
     apiFetch,
     currency,
@@ -59,7 +61,7 @@ export const TouristAccount: React.FC<TouristAccountProps> = ({ onClose, onOpenC
   } = useApp();
 
   const [tab, setTab] = useState<'timeline' | 'docs' | 'flights' | 'notifications' | 'profile'>(
-    'timeline'
+    abaInicial
   );
 
   const [bookings, setBookings] = useState<

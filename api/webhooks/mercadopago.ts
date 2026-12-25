@@ -1,4 +1,5 @@
 import { adminDb } from '../_lib/firebase-admin.js';
+import { criarAviso } from '../_lib/avisos.js';
 import { gravarComissaoNaTransacao, lerComissaoNaTransacao, type Db as IndicacaoDb, type Tx as IndicacaoTx } from '../_lib/indicacao.js';
 import { recordAuditLog } from '../_lib/audit.js';
 import { nextSeqId } from '../_lib/firestore-helpers.js';
@@ -254,17 +255,12 @@ export async function reconcileMercadoPagoPayment(
   }).catch((e) => console.error('ledger error:', e));
 
   if (booking.userUid) {
-    const notifId = await nextSeqId('notifications');
-    await adminDb.collection('notifications').doc(String(notifId)).set({
-      id: notifId,
-      userId: booking.userUid,
+    await criarAviso({
+      uid: booking.userUid,
       numericUserId: booking.userId,
       title: `Pagamento confirmado: ${booking.bookingCode}`,
       body: 'Seu pagamento foi aprovado pelo Mercado Pago e sua reserva está confirmada.',
       kind: 'payment',
-      category: 'payment',
-      read: false,
-      createdAt: new Date().toISOString(),
     });
   }
 

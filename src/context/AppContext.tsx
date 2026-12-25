@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../lib/firebase.ts';
 import { AppCurrency, AppLanguage, DbUser, IdentityPublic, Merchant } from '../types.ts';
+import { avisosDisponiveis, desligarAvisos, ligarAvisos } from '../lib/avisosCelular.ts';
 import { AuthModal } from '../components/AuthModal.tsx';
 
 /** Erro da API com o código do servidor (ex.: IDENTITY_REQUIRED) para a tela reagir certo. */
@@ -209,7 +210,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return fresh.emailVerified;
   }, [notify, syncProfile]);
 
+  // Aparelho já autorizado: garante que os avisos vão para quem está na conta agora.
+  const uidAtual = dbUser?.uid;
+  useEffect(() => {
+    if (!uidAtual || !firebaseUser || !avisosDisponiveis() || Notification.permission !== 'granted') return;
+    ligarAvisos(apiFetch).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uidAtual]);
+
   const logout = useCallback(async () => {
+    await desligarAvisos(apiFetch).catch(() => undefined);
     await signOut(auth);
     setIdToken(null);
     setDbUser(null);
@@ -218,7 +228,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setEmailVerified(false);
     setIdentity(null);
     notify('Você saiu da sua conta.', 'info');
-  }, [notify]);
+  }, [apiFetch, notify]);
 
   const refreshProfile = useCallback(async () => {
     if (firebaseUser) {

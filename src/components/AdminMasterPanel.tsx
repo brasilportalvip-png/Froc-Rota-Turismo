@@ -167,6 +167,7 @@ export const AdminMasterPanel: React.FC<{
   // Chave do jornal: null = ainda carregando.
   const [jornal, setJornal] = useState<{ postsDiariosAtivos: boolean; atualizadoEm: string | null; atualizadoPor: string | null } | null>(null);
   const [salvandoJornal, setSalvandoJornal] = useState(false);
+  const [rodada, setRodada] = useState<{ data: string; quando: string; publicadas: number; emRevisao: number; motivo: string | null } | null>(null);
   const [popups, setPopups] = useState<PopupTemplate[]>([]);
   const [popupCategories, setPopupCategories] = useState<string[]>([]);
   const [popupCatFilter, setPopupCatFilter] = useState<string>('all');
@@ -313,6 +314,7 @@ export const AdminMasterPanel: React.FC<{
             .then((r) => {
               setPosts(r.posts || []);
               if (r.jornal) setJornal(r.jornal);
+              setRodada((r as { rodada?: typeof rodada }).rodada ?? null);
             })
             .catch(() => {})
         );
@@ -504,8 +506,8 @@ export const AdminMasterPanel: React.FC<{
         { method: 'POST', body: JSON.stringify({}) }
       );
       notify(
-        `Lote editorial do dia ${res.date}: ${res.created.length} novas publicações únicas geradas.`,
-        'success'
+        `Jornal de ${res.date}: ${res.created.filter((p) => p.status === 'published').length} matérias novas no ar.`,
+        res.created.some((p) => p.status === 'published') ? 'success' : 'info'
       );
       await loadAllAdmin();
     } catch (err: unknown) {
@@ -1350,6 +1352,12 @@ export const AdminMasterPanel: React.FC<{
                       <p className="text-[11px] text-[#111111]/55 mt-0.5">
                         Alterado em {new Date(jornal.atualizadoEm).toLocaleString('pt-BR')}
                         {jornal.atualizadoPor ? ` por ${jornal.atualizadoPor}` : ''}
+                      </p>
+                    ) : null}
+                    {jornal?.postsDiariosAtivos !== false && rodada ? (
+                      <p className="text-xs font-semibold text-[#111111] mt-1" data-testid="jornal-rodada">
+                        Última rodada ({new Date(rodada.quando).toLocaleString('pt-BR')}): {rodada.publicadas} de 5 no ar.
+                        {rodada.motivo ? ` ${rodada.motivo}` : ''}
                       </p>
                     ) : null}
                   </div>

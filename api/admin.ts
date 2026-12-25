@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { definirFotoDoDestino } from './_lib/fotos.js';
 import { adminAuth, adminDb } from './_lib/firebase-admin.js';
+import { criarAviso } from './_lib/avisos.js';
 import { agentVerifyMerchant } from './_lib/agent-jobs.js';
 import { assuntoConvite, buildPartnerInvite, linkProposta } from './_lib/prospects.js';
 import { findDestinoBrasil } from './_lib/brasil-destinos.js';
@@ -9,7 +10,7 @@ import { dispatchAgentTask, ensure200AgentsSeeded } from './_lib/agents.js';
 import { recordAuditLog } from './_lib/audit.js';
 import { requireAdminContext } from './_lib/auth.js';
 import { createUniqueEditorialPost, runDailyFivePostsBatch } from './_lib/editorial.js';
-import { lerConfigJornal, salvarConfigJornal } from './_lib/config-jornal.js';
+import { lerConfigJornal, lerRodadaJornal, salvarConfigJornal } from './_lib/config-jornal.js';
 import { getAllDocs, nextSeqId } from './_lib/firestore-helpers.js';
 import {
   getGeminiResilienceSnapshot,
@@ -393,10 +394,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           { merge: true }
         );
       }
-      const notifId = await nextSeqId('notifications');
-      await adminDb.collection('notifications').doc(String(notifId)).set({
-        id: notifId,
-        userId: uid,
+      await criarAviso({
+        uid,
         numericUserId: check.userId ?? null,
         title: decision === 'approved' ? 'Identidade aprovada' : 'Verificação de identidade não aprovada',
         body:
@@ -404,8 +403,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             ? 'Pronto! Você já pode reservar e anunciar na Froc Rota.'
             : 'Envie novamente a foto do documento e a selfie em Minha Conta.',
         kind: 'security',
-        category: 'security',
-        read: false,
         createdAt: nowIso,
       });
       // LGPD: depois da decisão, as fotos do documento e a selfie são apagadas (fica só o resultado).
@@ -942,9 +939,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const ctx = await requireAdminContext(req, res, 'editorial');
     if (!ctx) return;
     try {
-      const [posts, jornal] = await Promise.all([getAllDocs<Record<string, unknown>>('posts'), lerConfigJornal()]);
+      const [posts, jornal, rodada] = await Promise.all([getAllDocs<Record<string, unknown>>('posts'), lerConfigJornal(), lerRodadaJornal()]);
       posts.sort(byCreatedDesc);
-      sendJson(res, 200, { posts: posts.slice(0, 60), jornal });
+      sendJson(res, 200, { posts: posts.slice(0, 60), jornal, rodada });
     } catch {
       sendJson(res, 500, { error: 'Erro ao carregar fila editorial.' });
     }

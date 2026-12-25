@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Calendar, ShieldCheck } from 'lucide-react';
 import { EditorialPost } from '../types.ts';
 import { ResilientImage } from './ResilientImage.tsx';
+import { jornalEmDia } from '../../api/_lib/jornal-em-dia.ts';
 import { FotoCredito } from './FotoCredito.tsx';
 import { trackText } from '../lib/intent.ts';
 import { FuturisticModalHeader } from './DesignSystem.tsx';
@@ -47,7 +48,7 @@ export const EditorialDailySection: React.FC<EditorialDailySectionProps> = ({ in
       <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#FF1493]">
-            <span>📰 Dicas e roteiros novos todos os dias</span>
+            <span>📰 {jornalEmDia(posts.map((p) => p.publishDate)) ? 'Dicas e roteiros novos todos os dias' : 'Dicas e roteiros de viagem'}</span>
           </div>
           <h2 className="text-3xl md:text-4xl font-extrabold text-[#111111] mt-1 tracking-tight">
             Jornal &amp; Guia Froc Rota

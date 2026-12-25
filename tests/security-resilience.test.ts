@@ -23,7 +23,7 @@ test('Gemini cascade filters prohibited deprecated models and preserves active r
   process.env.GEMINI_FALLBACK_MODELS = 'gemini-1.5-flash,gemini-2.0-flash,gemini-4-neon';
   try {
     const cascade = resolveGeminiModelCascade();
-    assert.deepEqual(cascade, ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-4-neon']);
+    assert.deepEqual(cascade, ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-4-neon']);
   } finally {
     if (prev === undefined) delete process.env.GEMINI_FALLBACK_MODELS;
     else process.env.GEMINI_FALLBACK_MODELS = prev;

@@ -3,6 +3,7 @@ import { fotoDoDestino, type FotoReal } from './_lib/fotos.js';
 import { adminDb } from './_lib/firebase-admin.js';
 import { ApiRequest, ApiResponse, getQuery } from './_lib/http.js';
 import { ensureSeeded } from './_lib/seed.js';
+import { jornalEmDia } from './_lib/jornal-em-dia.js';
 import { EMPRESA, emailContato } from './_lib/empresa.js';
 import { CAT_PLURAL } from './_lib/prospects.js';
 import {
@@ -366,6 +367,7 @@ ${advertiserBox(d.nome)}`,
       const items = data.posts.slice((page - 1) * per, page * per);
       const pages = Math.max(1, Math.ceil(data.posts.length / per));
       if (page > pages) return notFound(res);
+      const emDia = jornalEmDia(data.posts.map((p) => p.publishDate));
       send(
         res,
         200,
@@ -373,14 +375,14 @@ ${advertiserBox(d.nome)}`,
           path: page > 1 ? `/blog?pagina=${page}` : '/blog',
           title: seoTitle(page > 1 ? `Blog de viagem pelo Brasil – página ${page}` : 'Blog de viagem pelo Brasil: dicas e roteiros'),
           description: metaDescription(
-            'Blog de viagem pelo Brasil com dicas de destinos, praias, passeios, gastronomia e roteiros escritos pela equipe da Froc Rota, com novas matérias todos os dias.'
+            'Blog de viagem pelo Brasil com dicas de destinos, praias, passeios, gastronomia e roteiros escritos pela equipe da Froc Rota' + (emDia ? ', com novas matérias todos os dias.' : '.')
           ),
           h1: 'Blog de viagem pelo Brasil',
           breadcrumbs: [
             { name: 'Início', path: '/' },
             { name: 'Blog', path: '/blog' },
           ],
-          bodyHtml: `<p class="lead">Dicas de viagem pelo Brasil todos os dias: destinos, praias, passeios, gastronomia e curiosidades. São ${data.posts.length} matérias e nenhuma sai do ar.</p>
+          bodyHtml: `<p class="lead">Dicas de viagem pelo Brasil${emDia ? ' todos os dias' : ''}: destinos, praias, passeios, gastronomia e curiosidades. São ${data.posts.length} matérias e nenhuma sai do ar.</p>
 ${postCards(items)}
 <div class="btns">${page > 1 ? `<a class="btn s" href="/blog?pagina=${page - 1}">← Mais recentes</a>` : ''}${
             page < pages ? `<a class="btn s" href="/blog?pagina=${page + 1}">Mais antigas →</a>` : ''
