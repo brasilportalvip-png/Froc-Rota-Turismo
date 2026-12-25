@@ -17,6 +17,7 @@ import {
   seoTitle,
   siteUrl,
   SITE_NAME,
+  excluirContaHtml,
   termsHtml,
   textToHtml,
 } from './_lib/seo.js';
@@ -224,6 +225,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         { loc: '/contato', lastmod: today, pri: '0.4', freq: 'yearly' },
         { loc: '/politica-de-privacidade', lastmod: today, pri: '0.3', freq: 'yearly' },
         { loc: '/termos-de-uso', lastmod: today, pri: '0.3', freq: 'yearly' },
+        { loc: '/excluir-conta', lastmod: today, pri: '0.2', freq: 'yearly' },
         ...DESTINOS_BRASIL.map((d) => ({ loc: `/destinos/${d.slug}`, lastmod: today, pri: '0.8', freq: 'weekly' })),
         ...data.posts.map((p) => ({ loc: `/blog/${p.slug}`, lastmod: p.publishDate, pri: '0.7', freq: 'monthly' })),
         ...data.listings.map((l) => ({
@@ -608,7 +610,7 @@ ${
       return;
     }
 
-    if (route === 'sobre' || route === 'contato' || route === 'privacidade' || route === 'termos') {
+    if (route === 'sobre' || route === 'contato' || route === 'privacidade' || route === 'termos' || route === 'excluir-conta') {
       const pages = {
         sobre: {
           path: '/sobre',
@@ -645,6 +647,15 @@ ${
           ),
           h1: 'Termos de Uso',
           body: termsHtml(),
+        },
+        'excluir-conta': {
+          path: '/excluir-conta',
+          title: seoTitle('Excluir conta e dados'),
+          description: metaDescription(
+            'Como excluir a sua conta e os seus dados da Froc Rota Turismo: passo a passo, o que é apagado na hora, o que a lei obriga a guardar e como pedir ajuda.'
+          ),
+          h1: 'Excluir conta e dados',
+          body: excluirContaHtml(),
         },
       }[route];
       send(

@@ -101,6 +101,8 @@ export default defineConfig(() => {
         includeAssets: ['favicon-32.png', 'favicon-48.png', 'logo-emblema.png', 'logo-froc-rota.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
+          lang: 'pt-BR',
+          categories: ['travel'],
           name: 'Froc Rota Turismo',
           short_name: 'Froc Rota',
           description: 'O Brasil é seu. O mundo é seu destino. Descubra destinos, experiências, gastronomia, hospedagens e concierge.',
@@ -136,7 +138,7 @@ export default defineConfig(() => {
           // Páginas de SEO vêm prontas do servidor: o app offline não pode engolir esses endereços.
           navigateFallbackDenylist: [
             /^\/api\//,
-            /^\/(destinos|blog|ofertas|anuncie|sobre|contato|politica-de-privacidade|termos-de-uso)(\/|$)/,
+            /^\/(destinos|blog|ofertas|anuncie|sobre|contato|politica-de-privacidade|termos-de-uso|excluir-conta)(\/|$)/,
             /^\/(sitemap\.xml|robots\.txt|indexnow-key\.txt|google[a-zA-Z0-9]+\.html)$/,
           ],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
