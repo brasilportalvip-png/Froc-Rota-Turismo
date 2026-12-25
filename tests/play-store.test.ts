@@ -23,3 +23,12 @@ test('Aplicativo: idioma português e o modo sem internet não engole a página 
   assert.match(c, /lang: 'pt-BR'/);
   assert.match(c, /termos-de-uso\|excluir-conta/);
 });
+
+test('Site ligado ao app: as duas chaves públicas (Google e envio) no endereço que o Android confere', () => {
+  const [a] = JSON.parse(fs.readFileSync('public/.well-known/assetlinks.json', 'utf8'));
+  assert.deepEqual(a.relation, ['delegate_permission/common.handle_all_urls']);
+  assert.equal(a.target.package_name, 'com.portalvipbrasil.frocrotaturismo');
+  assert.equal(a.target.sha256_cert_fingerprints.length, 2);
+  for (const f of a.target.sha256_cert_fingerprints) assert.match(f, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  assert.match(a.target.sha256_cert_fingerprints[0], /^89:A7:1B:B1:.*:0C:11$/);
+});
