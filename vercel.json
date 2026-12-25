@@ -253,6 +253,10 @@
       "destination": "/api/seo?route=termos"
     },
     {
+      "source": "/excluir-conta",
+      "destination": "/api/seo?route=excluir-conta"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

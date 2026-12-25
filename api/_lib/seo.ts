@@ -216,7 +216,7 @@ ${p.bodyHtml}
 </main>
 <footer><div class="in">
 <span>© ${new Date().getFullYear()} ${SITE_NAME}</span>
-<a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="/politica-de-privacidade">Política de Privacidade</a><a href="/termos-de-uso">Termos de Uso</a><a href="/anuncie">Anuncie</a><a href="/sitemap.xml">Sitemap</a>
+<a href="/sobre">Sobre</a><a href="/contato">Contato</a><a href="/politica-de-privacidade">Política de Privacidade</a><a href="/termos-de-uso">Termos de Uso</a><a href="/excluir-conta">Excluir conta</a><a href="/anuncie">Anuncie</a><a href="/sitemap.xml">Sitemap</a>
 </div><div class="in" style="font-size:12px;opacity:.8">CNPJ ${escapeHtml(EMPRESA.cnpj)} · ${contactLine()}</div></footer>
 </body>
 </html>`;
@@ -278,6 +278,32 @@ ${identificacaoHtml()}
 <p>Você mesmo pode excluir sua conta em <strong>Minha Conta → Dados &amp; Segurança → Excluir minha conta</strong>. Seus dados pessoais são apagados ou anonimizados na hora; ficam guardados apenas os registros que a lei obriga a manter (por exemplo, dados fiscais de reservas pagas, pelo prazo legal), sem ligação com seu nome, e-mail ou CPF visíveis.</p>
 <h2>Cookies e personalização</h2>
 <p>Usamos armazenamento local do navegador para manter sua sessão e, se você aceitar, para lembrar os destinos que mais interessam a você e mostrar oportunidades parecidas. Também, somente se você aceitar, carregamos o código de medição da GetYourGuide, parceira de passeios, que usa cookies para registrar as visitas e reservas vindas do nosso site. Você pode recusar ou apagar a qualquer momento no aviso de privacidade do site ou limpando os dados do navegador.</p>
+`;
+
+/** Página pública de exclusão de conta (a Play Store pede um endereço aberto, sem precisar do app). */
+export const excluirContaHtml = () => `
+<p class="lead">Veja como excluir a sua conta e os seus dados do aplicativo e do site Froc Rota Turismo.</p>
+<h2>Como excluir você mesmo</h2>
+<ol>
+<li>Abra o app ou o site e toque em <strong>Entrar</strong>.</li>
+<li>Abra <strong>Minha Conta → Dados &amp; Segurança</strong>.</li>
+<li>Em <strong>Excluir minha conta</strong>, digite EXCLUIR e confirme.</li>
+</ol>
+<div class="btns"><a class="btn p" href="/">Abrir a Froc Rota</a></div>
+<h2>Não consegue entrar?</h2>
+<p>Peça a exclusão por ${contactLine()}, escrevendo do mesmo e-mail da conta. Respondemos em até 15 dias.</p>
+<h2>O que é apagado na hora</h2>
+<ul>
+<li>O seu login, nome, e-mail, telefone e foto de perfil.</li>
+<li>CPF, foto do documento e selfie, se ainda estiverem guardados.</li>
+<li>Favoritos, roteiros, documentos de viagem, alertas de voo, pedidos de concierge e notificações.</li>
+<li>Conversas do chat, chave Pix e link do Indique e Ganhe.</li>
+</ul>
+<h2>O que fica guardado</h2>
+<p>Só os registros que a lei obriga a manter, como os dados fiscais de reservas pagas, pelo prazo legal e sem o seu nome ou contato.</p>
+<h2>Antes de excluir</h2>
+<p>Se você tiver uma reserva em andamento, cancele-a ou aguarde a data da viagem. Se tiver cadastro de parceiro, com anúncios e plano, peça a exclusão pelo chat ou pelo e-mail acima, para encerrarmos o plano e os repasses com segurança.</p>
+<p>Mais detalhes na <a href="/politica-de-privacidade">Política de Privacidade</a>.</p>
 `;
 
 export const termsHtml = () => `
