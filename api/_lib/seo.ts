@@ -275,7 +275,7 @@ ${identificacaoHtml()}
 <h2>Seus direitos</h2>
 <p>Você pode pedir confirmação, acesso, correção, anonimização, portabilidade, eliminação de dados tratados com consentimento, informação sobre compartilhamento e revogar o consentimento a qualquer momento, pelo e-mail do encarregado. Respondemos em até 15 dias. Também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD), em <a href="https://www.gov.br/anpd" rel="noopener" target="_blank">gov.br/anpd</a>.</p>
 <h2>Excluir sua conta</h2>
-<p>Você mesmo pode excluir sua conta em <strong>Minha Conta → Dados &amp; Segurança → Excluir minha conta</strong>. Seus dados pessoais são apagados ou anonimizados na hora; ficam guardados apenas os registros que a lei obriga a manter (por exemplo, dados fiscais de reservas pagas, pelo prazo legal), sem ligação com seu nome, e-mail ou CPF visíveis.</p>
+<p>Você mesmo pode excluir sua conta: entre, toque em <strong>✈️ Minhas Viagens</strong> no topo e abra <strong>🔐 Dados &amp; Segurança → Excluir minha conta</strong>. O passo a passo está em <a href="/excluir-conta">Excluir conta</a>. Seus dados pessoais são apagados ou anonimizados na hora; ficam guardados apenas os registros que a lei obriga a manter (por exemplo, dados fiscais de reservas pagas, pelo prazo legal), sem ligação com seu nome, e-mail ou CPF visíveis.</p>
 <h2>Cookies e personalização</h2>
 <p>Usamos armazenamento local do navegador para manter sua sessão e, se você aceitar, para lembrar os destinos que mais interessam a você e mostrar oportunidades parecidas. Também, somente se você aceitar, carregamos o código de medição da GetYourGuide, parceira de passeios, que usa cookies para registrar as visitas e reservas vindas do nosso site. Você pode recusar ou apagar a qualquer momento no aviso de privacidade do site ou limpando os dados do navegador.</p>
 `;
@@ -286,7 +286,8 @@ export const excluirContaHtml = () => `
 <h2>Como excluir você mesmo</h2>
 <ol>
 <li>Abra o app ou o site e toque em <strong>Entrar</strong>.</li>
-<li>Abra <strong>Minha Conta → Dados &amp; Segurança</strong>.</li>
+<li>No topo, toque em <strong>✈️ Minhas Viagens</strong> (no celular aparece só <strong>✈️ Viagens</strong>).</li>
+<li>Toque em <strong>🔐 Dados &amp; Segurança</strong> e desça até o fim.</li>
 <li>Em <strong>Excluir minha conta</strong>, digite EXCLUIR e confirme.</li>
 </ol>
 <div class="btns"><a class="btn p" href="/">Abrir a Froc Rota</a></div>
